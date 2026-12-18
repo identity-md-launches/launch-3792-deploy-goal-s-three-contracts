@@ -136,7 +136,9 @@ contract ModelHubIntegrationTest is IntegrationBase {
 
         // Cold owner appoints the hot ERC-1271 maintainer.
         vm.prank(coldSigner);
-        coldWallet.execute(address(registry), abi.encodeCall(IModelRegistry.setMaintainer, (baseRepo, address(hotWallet))));
+        coldWallet.execute(
+            address(registry), abi.encodeCall(IModelRegistry.setMaintainer, (baseRepo, address(hotWallet)))
+        );
         assertEq(registry.roleEpoch(baseRepo), 2);
         assertTrue(registry.isRepoWriter(baseRepo, address(hotWallet)));
         assertFalse(registry.isRepoWriter(baseRepo, hotSigner));
@@ -182,7 +184,9 @@ contract ModelHubIntegrationTest is IntegrationBase {
     ///      carry over, and nothing signed under the old roles survives.
     function test_ERC1271_ownershipHandoverDropsMaintainerAndOldSignatures() public {
         vm.prank(coldSigner);
-        coldWallet.execute(address(registry), abi.encodeCall(IModelRegistry.setMaintainer, (baseRepo, address(hotWallet))));
+        coldWallet.execute(
+            address(registry), abi.encodeCall(IModelRegistry.setMaintainer, (baseRepo, address(hotWallet)))
+        );
         (address newColdSigner, uint256 newColdKey) = makeAddrAndKey("newColdSigner");
         MockERC1271Wallet newCold = new MockERC1271Wallet(newColdSigner);
 

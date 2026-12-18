@@ -158,8 +158,9 @@ to test.
 
 ### F-8 — Immutable commit binding — **verified, no change**
 
-`modelRegistry` is set once in the constructor and checked to have code
-(`test_ConstructorRevertsOnNonContract`); every `attest`/`submitBenchmark` call re-checks
+`modelRegistry` is set once in the constructor; while it has no code nothing can be recorded
+(`test_RegistryWithoutCodeCanNeverRecordAnything`; until the launch adaptation the constructor
+checked this itself); every `attest`/`submitBenchmark` call re-checks
 `commitExists` against that one, fixed registry, so a commit that only exists in a different
 `ModelRegistry` is rejected regardless of what that other registry believes
 (`test_SubmitBenchmarkRevertsOnWrongCommitRegistryBinding`, pre-existing). There is no way to
@@ -244,3 +245,9 @@ ownerless adapter cannot keep an allow-list, and provenance is the documented gu
 `giveFeedback` test doubles in `test/adapter/AdapterMocks.sol` now take `string memory` so the
 suite compiles under `forge coverage` without `--ir-minimum`; ABI and behaviour are unchanged.
 `AgentReputationAdapter` after remediation: 73/73 lines, 24/24 branches.
+
+## 9. Addendum (launch adaptation)
+
+A later audit of this code found two limits this report missed, both accepted and stated in
+docs/SPEC.md section 9: the owner of the rated agent can make `submitBenchmark` revert by approving
+the adapter, or one attester, on its ERC-721 identity token. See ADAPTATION.md at the repository root.

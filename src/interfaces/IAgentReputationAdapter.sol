@@ -4,8 +4,9 @@ pragma solidity ^0.8.24;
 /// @title IAgentReputationAdapter
 /// @notice ABI of AgentReputationAdapter: ERC-8004 agents attest to, and publish benchmarks of,
 ///         ModelRegistry commits. Normative behaviour: docs/SPEC.md section 5.
-/// @dev Ownerless and immutable. Constructor: `constructor(address modelRegistry_)`, which reverts
-///      with `ModelRegistryInvalid` unless the address has code. The identity and reputation
+/// @dev Ownerless and immutable. Constructor: `constructor(address modelRegistry_)`, which
+///      does not check the address; `attest` and `submitBenchmark` call the registry first and
+///      revert while it has no code. The identity and reputation
 ///      registries are supplied by the caller on every call: they are namespaces, and the adapter
 ///      makes no statement about which registry is canonical or trustworthy.
 interface IAgentReputationAdapter {
@@ -75,6 +76,7 @@ interface IAgentReputationAdapter {
         string benchmarkTag
     );
 
+    /// @dev Kept for ABI stability; no longer raised (the registry is checked by its first use).
     error ModelRegistryInvalid();
     error CommitNotFound(bytes32 commitHash);
     error RegistryNotContract(address registry);

@@ -161,7 +161,8 @@ contract StakingHandler is Test {
     }
 
     function release(uint256 idSeed, bool wait) external {
-        (uint256 id, ISecurityStaking.Position memory p) = _position(idSeed, wait, ISecurityStaking.PositionState.ACTIVE);
+        (uint256 id, ISecurityStaking.Position memory p) =
+            _position(idSeed, wait, ISecurityStaking.PositionState.ACTIVE);
         if (wait && block.timestamp < p.challengeDeadline) vm.warp(p.challengeDeadline);
         vm.prank(p.auditor);
         staking.release(id);
@@ -244,7 +245,9 @@ contract SecurityStakingInvariantTest is StakingBase {
             if (uint8(state) >= uint8(ISecurityStaking.PositionState.RELEASED)) {
                 ++terminal;
                 assertEq(handler.terminalSnapshot(id), keccak256(abi.encode(p)), "terminal position changed");
-                assertEq(staking.getChallenge(id).challenger == address(0), state != ISecurityStaking.PositionState.SLASHED);
+                assertEq(
+                    staking.getChallenge(id).challenger == address(0), state != ISecurityStaking.PositionState.SLASHED
+                );
                 assertEq(staking.pendingBounty(id), 0);
                 continue;
             }
@@ -259,9 +262,7 @@ contract SecurityStakingInvariantTest is StakingBase {
             }
         }
         assertEq(terminal, handler.settled());
-        assertEq(
-            staking.totalStaked(COMMIT, address(usdc)) + staking.totalStaked(COMMIT2, address(usdc)), liveStake
-        );
+        assertEq(staking.totalStaked(COMMIT, address(usdc)) + staking.totalStaked(COMMIT2, address(usdc)), liveStake);
 
         uint256 credits = staking.claimable(feeRecipient, address(usdc));
         for (uint256 i = 0; i < handler.actorCount(); ++i) {

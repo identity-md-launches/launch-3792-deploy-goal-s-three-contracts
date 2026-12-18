@@ -1,6 +1,6 @@
-deploysize	AgentReputationAdapter	8093
-deploysize	ModelRegistry	10693
-deploysize	SecurityStaking	21606
+deploysize	AgentReputationAdapter	8036
+deploysize	ModelRegistry	10681
+deploysize	SecurityStaking	21564
 fn	AgentReputationAdapter	acceptOwnership
 fn	AgentReputationAdapter	attest
 fn	AgentReputationAdapter	attestationCount

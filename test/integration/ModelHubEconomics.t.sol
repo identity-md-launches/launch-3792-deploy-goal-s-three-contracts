@@ -73,7 +73,9 @@ contract ModelHubEconomicsTest is IntegrationBase {
         assertEq(staking.bountyFeeBps(), 500);
 
         // minStake: [10e6, 1_000_000e6]
-        _expectTuneRevert(abi.encodeWithSelector(ISecurityStaking.MinStakeOutOfRange.selector, 10e6 - 1), 10e6 - 1, 7 days, 500);
+        _expectTuneRevert(
+            abi.encodeWithSelector(ISecurityStaking.MinStakeOutOfRange.selector, 10e6 - 1), 10e6 - 1, 7 days, 500
+        );
         _expectTuneRevert(abi.encodeWithSelector(ISecurityStaking.MinStakeOutOfRange.selector, 0), 0, 7 days, 500);
         _expectTuneRevert(
             abi.encodeWithSelector(ISecurityStaking.MinStakeOutOfRange.selector, 1_000_000e6 + 1),
@@ -83,7 +85,10 @@ contract ModelHubEconomicsTest is IntegrationBase {
         );
         // challengePeriod: [1 day, 14 days]
         _expectTuneRevert(
-            abi.encodeWithSelector(ISecurityStaking.ChallengePeriodOutOfRange.selector, 1 days - 1), 100e6, 1 days - 1, 500
+            abi.encodeWithSelector(ISecurityStaking.ChallengePeriodOutOfRange.selector, 1 days - 1),
+            100e6,
+            1 days - 1,
+            500
         );
         _expectTuneRevert(abi.encodeWithSelector(ISecurityStaking.ChallengePeriodOutOfRange.selector, 0), 100e6, 0, 500);
         _expectTuneRevert(
@@ -567,8 +572,7 @@ contract ModelHubEconomicsTest is IntegrationBase {
         uint256 id2 = staking.stake(headCommit, address(usdc), 1_000e6);
         assertEq(staking.getPosition(id2).feeRecipient, feeRecipient2);
         assertEq(
-            staking.getPosition(id2).panelHash,
-            ModelHubSpec.panelHash(address(identity), panel2Signers, panel2AgentIds)
+            staking.getPosition(id2).panelHash, ModelHubSpec.panelHash(address(identity), panel2Signers, panel2AgentIds)
         );
     }
 
@@ -637,7 +641,9 @@ contract ModelHubEconomicsTest is IntegrationBase {
         assertEq(staking.claimable(challenger, address(usdc)), 200e6, "bond back");
         assertEq(staking.unallocatedBounty(headCommit, address(usdc)), 200e6, "its bounty is back in the pool");
         vm.expectRevert(
-            abi.encodeWithSelector(ISecurityStaking.WrongState.selector, idDisputed, ISecurityStaking.PositionState.TIMED_OUT)
+            abi.encodeWithSelector(
+                ISecurityStaking.WrongState.selector, idDisputed, ISecurityStaking.PositionState.TIMED_OUT
+            )
         );
         staking.exitOracleTimeout(idDisputed);
 
@@ -841,7 +847,9 @@ contract ModelHubEconomicsTest is IntegrationBase {
             return;
         }
         if (revealAfter > 1 days) {
-            vm.expectRevert(abi.encodeWithSelector(ISecurityStaking.RevealWindowClosed.selector, uint64(START + 1 days)));
+            vm.expectRevert(
+                abi.encodeWithSelector(ISecurityStaking.RevealWindowClosed.selector, uint64(START + 1 days))
+            );
             vm.prank(challenger);
             staking.revealChallenge(id, EVIDENCE, SALT, EVIDENCE_URI);
             staking.expireChallenge(id);
@@ -940,7 +948,9 @@ contract ModelHubEconomicsTest is IntegrationBase {
         bytes32 digest = staking.hashVerdict(id, true);
 
         vm.startPrank(owner);
-        staking.tuneEconomicParams(bound(minStake, 10e6, 1_000_000e6), bound(period, 1 days, 14 days), bound(feeBps, 0, 1_500));
+        staking.tuneEconomicParams(
+            bound(minStake, 10e6, 1_000_000e6), bound(period, 1 days, 14 days), bound(feeBps, 0, 1_500)
+        );
         staking.setDisputeResolver(address(resolver), bound(threshold, 3, 5));
         staking.setTreasury(treasury2);
         vm.stopPrank();

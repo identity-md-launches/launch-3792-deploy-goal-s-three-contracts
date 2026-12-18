@@ -308,9 +308,8 @@ contract HubStakingHandler is HubHandlerBase {
         bytes32 commitHash = _sub(seed_, 1) % 9 == 0 ? keccak256(abi.encode("no-commit", seed_)) : _pickCommit(seed_);
         uint8 token = uint8(_sub(seed_, 2) % TOKENS);
         uint256 minimum = _minFor(token);
-        uint256 amount = _sub(seed_, 3) % 10 == 0
-            ? minimum - 1 - _sub(seed_, 4) % 1000
-            : minimum + _sub(seed_, 4) % (minimum * 4);
+        uint256 amount =
+            _sub(seed_, 3) % 10 == 0 ? minimum - 1 - _sub(seed_, 4) % 1000 : minimum + _sub(seed_, 4) % (minimum * 4);
         uint8 pin = uint8(_sub(seed_, 5) % 8); // 1, 2 pinned to the live terms; 3 pinned to stale terms
         doStake(_sub(seed_, 0), commitHash, token, amount, pin == 3 ? 2 : (pin == 1 || pin == 2) ? 1 : 0);
     }
@@ -431,8 +430,7 @@ contract HubStakingHandler is HubHandlerBase {
     function environment(uint256 seed_) external {
         uint256 kind = _sub(seed_, 0) % 10;
         if (kind < 5) {
-            uint256[7] memory steps =
-                [uint256(1), 1 hours, 1 days, 1 days + 1, 3 days, 7 days, 14 days + 1];
+            uint256[7] memory steps = [uint256(1), 1 hours, 1 days, 1 days + 1, 3 days, 7 days, 14 days + 1];
             skip(steps[_sub(seed_, 1) % 7]);
             _note("warp", true, true);
         } else if (kind < 6) {
@@ -550,7 +548,9 @@ contract HubStakingHandler is HubHandlerBase {
         bytes32 commitment = zeroCommitment
             ? bytes32(0)
             : keccak256(
-                abi.encode(COMMITMENT_TYPEHASH, block.chainid, address(staking), id, p.round + 1, caller, evidence, salt)
+                abi.encode(
+                    COMMITMENT_TYPEHASH, block.chainid, address(staking), id, p.round + 1, caller, evidence, salt
+                )
             );
         bool expected = p.state == ACTIVE && caller != p.auditor && block.timestamp < p.deadline && !zeroCommitment
             && _usable(p.cfg, p.auditor, caller) >= p.threshold;
@@ -599,7 +599,9 @@ contract HubStakingHandler is HubHandlerBase {
 
     function doExpire(uint256 id, bool warp, address caller) public {
         GPos storage p = _pos[id];
-        if (warp && p.state == COMMITTED && block.timestamp <= p.revealDeadline) vm.warp(uint256(p.revealDeadline) + 1);
+        if (warp && p.state == COMMITTED && block.timestamp <= p.revealDeadline) {
+            vm.warp(uint256(p.revealDeadline) + 1);
+        }
         bool expected = p.state == COMMITTED && block.timestamp > p.revealDeadline;
         bool ok;
         vm.prank(caller);
@@ -675,7 +677,9 @@ contract HubStakingHandler is HubHandlerBase {
         try staking.withdraw(address(tokens[token])) returns (uint256 amount) {
             ok = true;
             if (amount != owed) _violate("withdraw: paid something other than the credit");
-            if (tokens[token].balanceOf(who) != balanceBefore + owed) _violate("withdraw: balance moved by another amount");
+            if (tokens[token].balanceOf(who) != balanceBefore + owed) {
+                _violate("withdraw: balance moved by another amount");
+            }
             _claim[who][token] = 0;
             gOut[token] += amount;
         } catch {}
@@ -785,7 +789,9 @@ contract HubStakingHandler is HubHandlerBase {
     function doAddStablecoin(address caller, uint8 mode) public {
         address token = mode == 0
             ? address(tokens[2])
-            : mode == 1 ? address(tokens[0]) : mode == 2 ? address(lowDecimals) : mode == 3 ? address(highDecimals) : address(0);
+            : mode == 1
+                ? address(tokens[0])
+                : mode == 2 ? address(lowDecimals) : mode == 3 ? address(highDecimals) : address(0);
         bool expected = caller == gOwner && mode == 0 && !gSupported[2];
         bool ok;
         vm.prank(caller);
@@ -965,7 +971,9 @@ contract HubStakingHandler is HubHandlerBase {
         }
         for (uint256 t = 0; t < TOKENS; ++t) {
             assertEq(staking.isSupportedStablecoin(address(tokens[t])), gSupported[t], "support flag");
-            if (gSupported[t]) assertEq(staking.stablecoinDecimals(address(tokens[t])), tokens[t].decimals(), "decimals");
+            if (gSupported[t]) {
+                assertEq(staking.stablecoinDecimals(address(tokens[t])), tokens[t].decimals(), "decimals");
+            }
         }
         assertFalse(staking.isSupportedStablecoin(address(lowDecimals)), "5 decimals is never supported");
         assertFalse(staking.isSupportedStablecoin(address(highDecimals)), "19 decimals is never supported");
@@ -978,7 +986,9 @@ contract HubStakingHandler is HubHandlerBase {
         uint256 toTreasury = p.amount * 2000 / 10_000;
         uint256 toDisputeFee = p.amount - toWhistleblower - toTreasury;
         // 10% plus at most two units of rounding dust: nothing is left over and nothing is minted.
-        if (toDisputeFee < p.amount / 10 || toDisputeFee - p.amount * 1000 / 10_000 > 2) _violate("slash: dust out of bounds");
+        if (toDisputeFee < p.amount / 10 || toDisputeFee - p.amount * 1000 / 10_000 > 2) {
+            _violate("slash: dust out of bounds");
+        }
         _creditTo(p.challenger, p.token, toWhistleblower + p.bond);
         _creditTo(p.treasury, p.token, toTreasury);
         _creditTo(p.feeRecipient, p.token, toDisputeFee);
@@ -1082,7 +1092,9 @@ contract HubStakingHandler is HubHandlerBase {
             for (uint256 j = 0; j < i; ++j) {
                 if ((mask >> j) & 1 == 0) continue;
                 Seat storage other = _seats[idx[j]];
-                if (other.owner == seat.owner || other.wallet == seat.owner || other.owner == seat.wallet) shared = true;
+                if (other.owner == seat.owner || other.wallet == seat.owner || other.owner == seat.wallet) {
+                    shared = true;
+                }
             }
             if (shared) continue;
             mask |= 1 << i;

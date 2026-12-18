@@ -44,7 +44,11 @@ contract AgentReputationAdapterSecurityTest is Test {
         subjectAgentId = identity.register("ipfs://subject");
     }
 
-    function _input(uint256 agentId_, uint256 subjectAgentId_) internal view returns (IAgentReputationAdapter.BenchmarkInput memory) {
+    function _input(uint256 agentId_, uint256 subjectAgentId_)
+        internal
+        view
+        returns (IAgentReputationAdapter.BenchmarkInput memory)
+    {
         return IAgentReputationAdapter.BenchmarkInput({
             identityRegistry: address(identity),
             reputationRegistry: address(reputation),
@@ -96,7 +100,9 @@ contract AgentReputationAdapterSecurityTest is Test {
 
         assertFalse(adapter.isAgentAuthority(address(identity), agentId, approved));
         vm.expectRevert(
-            abi.encodeWithSelector(IAgentReputationAdapter.NotAgentAuthority.selector, address(identity), agentId, approved)
+            abi.encodeWithSelector(
+                IAgentReputationAdapter.NotAgentAuthority.selector, address(identity), agentId, approved
+            )
         );
         vm.prank(approved);
         adapter.attest(address(identity), agentId, commitHash, bytes32(0), bytes32(0), "");
@@ -115,6 +121,66 @@ contract AgentReputationAdapterSecurityTest is Test {
         vm.expectRevert(abi.encodeWithSelector(IAgentReputationAdapter.SelfBenchmark.selector, agentId, subjectAgentId));
         vm.prank(owner);
         adapter.submitBenchmark(input);
+    }
+
+    // ------------------------------------------------- the subject's owner can refuse benchmarks
+
+    /// @dev Accepted limit (docs/SPEC.md 5.4 and 9, ADAPTATION.md). The reputation registry refuses
+    ///      feedback from an approved operator of the subject, and the client it sees is the adapter.
+    ///      The subject's owner can therefore approve the adapter and make every benchmark of its
+    ///      agent revert. `attest` is not affected, and the approval cannot be used to move the agent.
+    function test_Residual_SubjectOwnerApprovingTheAdapterBlocksBenchmarks() public {
+        IAgentReputationAdapter.BenchmarkInput memory input = _input(agentId, subjectAgentId);
+        bytes memory refusal = "MockERC8004Reputation: self-feedback";
+
+        vm.prank(stranger);
+        identity.setApprovalForAll(address(adapter), true);
+        vm.prank(owner);
+        vm.expectRevert(refusal);
+        adapter.submitBenchmark(input);
+
+        vm.startPrank(stranger);
+        identity.setApprovalForAll(address(adapter), false);
+        identity.approve(address(adapter), subjectAgentId);
+        vm.stopPrank();
+        vm.prank(owner);
+        vm.expectRevert(refusal);
+        adapter.submitBenchmark(input);
+        assertEq(adapter.benchmarkCount(), 0);
+
+        vm.prank(owner);
+        adapter.attest(address(identity), agentId, commitHash, bytes32(0), bytes32(0), "");
+        assertEq(adapter.attestationCount(), 1);
+
+        vm.prank(stranger);
+        identity.approve(address(0), subjectAgentId);
+        vm.prank(owner);
+        adapter.submitBenchmark(input);
+        assertEq(adapter.benchmarkCount(), 1);
+    }
+
+    /// @dev Accepted limit, same references. An approval the attester never asked for makes it an
+    ///      authority of the subject, so the subject's owner can refuse one chosen attester; others
+    ///      are not affected and the refusal ends with the approval.
+    function test_Residual_SubjectOwnerApprovingAnAttesterBlocksThatAttesterOnly() public {
+        IAgentReputationAdapter.BenchmarkInput memory input = _input(agentId, subjectAgentId);
+        address other = makeAddr("other attester");
+        vm.prank(other);
+        uint256 otherAgentId = identity.register("ipfs://other");
+
+        vm.prank(stranger);
+        identity.approve(owner, subjectAgentId);
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(IAgentReputationAdapter.SelfBenchmark.selector, agentId, subjectAgentId));
+        adapter.submitBenchmark(input);
+        vm.prank(other);
+        adapter.submitBenchmark(_input(otherAgentId, subjectAgentId));
+
+        vm.prank(stranger);
+        identity.approve(address(0), subjectAgentId);
+        vm.prank(owner);
+        adapter.submitBenchmark(input);
+        assertEq(adapter.benchmarkCount(), 2);
     }
 
     // --------------------------------------------------------------------- smart-wallet authority
@@ -144,7 +210,9 @@ contract AgentReputationAdapterSecurityTest is Test {
         // An account that only controls the ERC-1271 signer, but is not the wallet itself, has no
         // direct authority: the agent's authority is the wallet's address, not its signer's.
         vm.expectRevert(
-            abi.encodeWithSelector(IAgentReputationAdapter.NotAgentAuthority.selector, address(identity), walletAgentId, signer)
+            abi.encodeWithSelector(
+                IAgentReputationAdapter.NotAgentAuthority.selector, address(identity), walletAgentId, signer
+            )
         );
         vm.prank(signer);
         adapter.attest(address(identity), walletAgentId, commitHash, bytes32(0), bytes32(0), "");
@@ -193,8 +261,10 @@ contract AgentReputationAdapterSecurityTest is Test {
         adapter.attest(address(otherIdentity), otherAgentId, commitHash, bytes32("b"), bytes32(0), "");
 
         assertEq(adapter.attestationCountOf(commitHash), 2);
-        IAgentReputationAdapter.Attestation memory first = adapter.getAttestation(adapter.attestationIdAt(commitHash, 0));
-        IAgentReputationAdapter.Attestation memory second = adapter.getAttestation(adapter.attestationIdAt(commitHash, 1));
+        IAgentReputationAdapter.Attestation memory first =
+            adapter.getAttestation(adapter.attestationIdAt(commitHash, 0));
+        IAgentReputationAdapter.Attestation memory second =
+            adapter.getAttestation(adapter.attestationIdAt(commitHash, 1));
         assertEq(first.identityRegistry, address(identity));
         assertEq(second.identityRegistry, address(otherIdentity));
         assertTrue(first.identityRegistry != second.identityRegistry);

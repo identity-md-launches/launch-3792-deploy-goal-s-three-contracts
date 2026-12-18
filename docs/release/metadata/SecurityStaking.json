@@ -1,6 +1,6 @@
 {
   "compiler": {
-    "version": "0.8.38+commit.1835d247"
+    "version": "0.8.28+commit.7893614a"
   },
   "language": "Solidity",
   "output": {
@@ -2528,10 +2528,10 @@
       "license": "MIT"
     },
     "src/SecurityStaking.sol": {
-      "keccak256": "0xed4e5ef5eed2a8b8f515489daa37d568d9a2e069519282519b6336904474ed0b",
+      "keccak256": "0xee371c8d51c90f311829bf077d3cdc65f9123ea8130dfb0ce4df0748b89a309f",
       "urls": [
-        "bzz-raw://5b616dd1652a7c477f0868867cffe05e8016d963922c2c8d506da57fa94885eb",
-        "dweb:/ipfs/QmaBEvpkUtCJJX4RYBtDC2CqVxTNHpVYjd8PcrtFLkCnm7"
+        "bzz-raw://2e17573748df4ed9c38531abea0b36bfff9def5fb6fd9abf693daac728220468",
+        "dweb:/ipfs/QmZWNTYwVJimZWdMZa8kXs5eKetkL3W9Vg5AaVmBqREnxw"
       ],
       "license": "MIT"
     },
@@ -2560,10 +2560,10 @@
       "license": "MIT"
     },
     "src/interfaces/ISecurityStaking.sol": {
-      "keccak256": "0x96e8d6de628597351babaa2c18755ff6dd3a8514edcd565ad75eade2dc0c0a11",
+      "keccak256": "0xfccbdb5934d5da3bcae4f395fa7dd27282d864cb5790912889f49ada91445971",
       "urls": [
-        "bzz-raw://cf3aaf5d945782863abdcc209e8dfcf5befc70cffc6c5132e1dfc51bcba58f63",
-        "dweb:/ipfs/QmPt5wNCRL1DsQN3UyFSBXRh6WY5kzRn2z7fC28M2BySnV"
+        "bzz-raw://12ad627ae58febd609ce2bae3ef35da5f937a901786fa24bbac210d167d49cdb",
+        "dweb:/ipfs/QmcJrMadfjNUnxnyT9D5GqmuLw8ZvGzeqBfopFsfiejV2g"
       ],
       "license": "MIT"
     },

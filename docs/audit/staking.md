@@ -169,7 +169,7 @@ in `IDisputeResolver` that `feeRecipient()` can call `withdraw`.
 | Exact 70/20/10, payout dust | parts sum to the stake for every amount and decimals | `testFuzz_PayoutDust_SlashSplitIsExact`, `testFuzz_SlashConservesExactly` |
 | Duplicate resolution | a settled round accepts no verdict, timeout, expiry or release | `test_DuplicateResolution_SecondSettlementOfARoundIsImpossible`, `test_Release_TerminalPositionNeverChangesAgain` |
 | Front-run reveal / copied commitment | bound to challenger, position, round | `test_FrontRun_RevealDataIsUselessToAnyoneElse`, `test_CopiedCommitmentIsWorthlessToTheCopier` |
-| Bond griefing | each blocked day costs a full bond, the window is paused not consumed | `test_BondGriefing_EveryBlockedDayCostsABondAndBuysNoTime` |
+| Bond griefing | each blocked day costs a full bond, the window is paused not consumed; not for the snapshotted treasury, which is paid the bond (see the addendum) | `test_BondGriefing_EveryBlockedDayCostsABondAndBuysNoTime` |
 | Oracle timeout | exclusive with resolution at the deadline, refunds exactly | `test_OracleTimeout_*`, `testFuzz_TimeoutRefundsExactly` |
 | Mutable panel membership | verdicts authenticated against the snapshotted `panelHash`; resolver changes do not reach open positions | `test_Snapshot_LaterSettingsDoNotRewriteOpenPositions`, `test_Resolve_RevertsOnStateDeadlineAndPanel`, `test_SS02_UsesTheSnapshottedPanel` |
 | Repeated signers / agent identities | strictly ascending seats; `isValidPanel` at snapshot; SS-03 | `test_Resolve_RejectsDuplicateAndOutOfRangeSeats`, `test_SS03_*` |
@@ -251,3 +251,11 @@ change payouts the goal's economics describe; neither was changed here.
 
 No owner function was added: `resolveDisputeWithAward`, `claimPriority` and `withdrawFor` are
 permissionless, and the four `onlyOwner` functions are the same four as before.
+
+## Addendum (launch adaptation)
+
+A later audit of this code found a limit this report missed, accepted and stated in docs/SPEC.md
+sections 4.2 and 9: the treasury a position snapshotted can keep that position open for gas only,
+because the bonds it forfeits are credited to itself
+(`test_Residual_SnapshottedTreasuryCanHoldAPositionOpenForGasOnly`). The constructor no longer
+requires the registry to have code; the first use does. See ADAPTATION.md at the repository root.

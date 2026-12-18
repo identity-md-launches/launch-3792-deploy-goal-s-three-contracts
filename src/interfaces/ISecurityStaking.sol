@@ -142,6 +142,7 @@ interface ISecurityStaking {
     // ----------------------------------------------------------------- errors
 
     error ZeroAddress();
+    /// @dev Kept for ABI stability; no longer raised (the registry is checked by its first use).
     error ModelRegistryInvalid();
     error CommitNotFound(bytes32 commitHash);
     error UnsupportedToken(address token);

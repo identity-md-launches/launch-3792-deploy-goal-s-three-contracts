@@ -99,7 +99,6 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
         EIP712(ModelHubSpec.STAKING_NAME, ModelHubSpec.STAKING_VERSION)
     {
         if (initialTreasury == address(0)) revert ZeroAddress();
-        if (modelRegistry_.code.length == 0) revert ModelRegistryInvalid();
         treasury = initialTreasury;
         modelRegistry = modelRegistry_;
         emit TreasurySet(address(0), initialTreasury);
@@ -605,7 +604,14 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
 
     function _emitTerms(uint256 positionId, Position storage p) private {
         emit PositionTermsSnapshotted(
-            positionId, p.treasury, p.resolver, p.identityRegistry, p.feeRecipient, p.threshold, p.bountyFeeBps, p.panelHash
+            positionId,
+            p.treasury,
+            p.resolver,
+            p.identityRegistry,
+            p.feeRecipient,
+            p.threshold,
+            p.bountyFeeBps,
+            p.panelHash
         );
     }
 
@@ -735,7 +741,9 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
         _credit(p.treasury, token, toTreasury);
         _credit(p.feeRecipient, token, toDisputeFee);
         emit Slashed(positionId, challenger, toWhistleblower, toTreasury, toDisputeFee, bond, bounty);
-        if (whistleblower != challenger) emit WhistleblowerAwarded(positionId, whistleblower, challenger, toWhistleblower);
+        if (whistleblower != challenger) {
+            emit WhistleblowerAwarded(positionId, whistleblower, challenger, toWhistleblower);
+        }
     }
 
     function _reject(uint256 positionId, Position storage p, Challenge storage c) private {

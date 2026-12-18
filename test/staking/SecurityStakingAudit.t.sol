@@ -274,9 +274,7 @@ contract SecurityStakingAuditTest is StakingBase {
     /// @dev For every panel size, threshold and placement of the two parties: a stake or a
     ///      challenge is accepted exactly when N unconflicted seats exist, and whenever a dispute
     ///      opens, those N seats can settle it.
-    function testFuzz_SS02_AnOpenDisputeAlwaysHasAReachableQuorum(uint256 m, uint256 n, uint256 a, uint256 c)
-        public
-    {
+    function testFuzz_SS02_AnOpenDisputeAlwaysHasAReachableQuorum(uint256 m, uint256 n, uint256 a, uint256 c) public {
         m = bound(m, 1, 16);
         n = bound(n, m / 2 + 1, m);
         a = bound(a, 0, m); // == m: an outsider
@@ -462,9 +460,7 @@ contract SecurityStakingAuditTest is StakingBase {
 
         // a new round with the same evidence does not accept the old "upheld" signatures
         _dispute(id);
-        vm.expectRevert(
-            abi.encodeWithSelector(ISecurityStaking.InvalidVerdictSignature.selector, panelSigners[0])
-        );
+        vm.expectRevert(abi.encodeWithSelector(ISecurityStaking.InvalidVerdictSignature.selector, panelSigners[0]));
         staking.resolveDispute(id, true, panelSigners, panelAgentIds, yes);
         yes = _sigs(id, true, 0, 1);
         staking.resolveDispute(id, true, panelSigners, panelAgentIds, yes);
@@ -557,6 +553,41 @@ contract SecurityStakingAuditTest is StakingBase {
         _dispute(id);
         _resolve(id, true);
         assertEq(_claimable(challenger), 700e6 + B);
+    }
+
+    /// @dev Accepted limit (docs/SPEC.md 4.2 and 9, ADAPTATION.md). A forfeited bond is credited to
+    ///      the treasury the position snapshotted, so for that one account a blocked day is free:
+    ///      it can hold a position open for as long as it keeps challenging. It moves no funds and
+    ///      gains none. `setTreasury` does not change the treasury of a position already open.
+    function test_Residual_SnapshottedTreasuryCanHoldAPositionOpenForGasOnly() public {
+        uint256 id = _stake(S);
+        uint64 deadline0 = staking.getPosition(id).challengeDeadline;
+        vm.prank(owner);
+        staking.setTreasury(makeAddr("treasury2"));
+        _fund(usdc, treasury, B);
+
+        vm.startPrank(treasury);
+        for (uint256 i = 0; i < 30; ++i) {
+            staking.commitChallenge(id, keccak256("never revealed"));
+            skip(1 days + 1);
+            staking.expireChallenge(id);
+            staking.withdraw(address(usdc));
+        }
+        vm.stopPrank();
+
+        assertEq(usdc.balanceOf(treasury), B, "thirty blocked days cost no bond");
+        uint64 deadline = staking.getPosition(id).challengeDeadline;
+        assertEq(deadline, deadline0 + 30 * (1 days + 1));
+        vm.prank(auditor);
+        vm.expectRevert(abi.encodeWithSelector(ISecurityStaking.ChallengeWindowOpen.selector, deadline));
+        staking.release(id);
+
+        // Once it stops, the auditor leaves with the whole stake.
+        vm.warp(deadline);
+        vm.prank(auditor);
+        staking.release(id);
+        assertEq(_claimable(auditor), S);
+        _assertSolvent(usdc);
     }
 
     // ------------------------------------------------ renunciation, liveness

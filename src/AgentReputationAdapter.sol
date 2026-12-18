@@ -24,7 +24,6 @@ contract AgentReputationAdapter is IAgentReputationAdapter, ReentrancyGuard {
     mapping(bytes32 => uint256[]) private _benchmarkIdsByCommit;
 
     constructor(address modelRegistry_) {
-        if (modelRegistry_.code.length == 0) revert ModelRegistryInvalid();
         modelRegistry = modelRegistry_;
     }
 
@@ -60,7 +59,9 @@ contract AgentReputationAdapter is IAgentReputationAdapter, ReentrancyGuard {
         );
         _attestationIdsByCommit[commitHash].push(attestationId);
 
-        emit AttestationRecorded(attestationId, commitHash, identityRegistry, agentId, msg.sender, schema, claimHash, claimURI);
+        emit AttestationRecorded(
+            attestationId, commitHash, identityRegistry, agentId, msg.sender, schema, claimHash, claimURI
+        );
     }
 
     function submitBenchmark(BenchmarkInput calldata input)

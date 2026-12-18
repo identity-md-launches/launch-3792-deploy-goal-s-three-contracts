@@ -116,8 +116,9 @@ abstract contract IntegrationBase is Test {
         (hotSigner, hotKey) = makeAddrAndKey("hotSigner");
         coldWallet = new MockERC1271Wallet(coldSigner);
         hotWallet = new MockERC1271Wallet(hotSigner);
-        bytes memory create =
-            abi.encodeCall(IModelRegistry.createRepo, ("imd/base-model", bytes32(0), IModelRegistry.ModelRelation.BASE));
+        bytes memory create = abi.encodeCall(
+            IModelRegistry.createRepo, ("imd/base-model", bytes32(0), IModelRegistry.ModelRelation.BASE)
+        );
         vm.prank(coldSigner);
         coldWallet.execute(address(registry), create);
         baseRepo = registry.repoIdOf("imd/base-model");

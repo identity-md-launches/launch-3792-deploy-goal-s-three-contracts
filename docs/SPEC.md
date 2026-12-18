@@ -211,7 +211,10 @@ URI (`ipfs://`, `ar://`, `https://`) of at most 256 bytes and may be empty.
 `initialOwner` and `initialTreasury` are **launch-supplied inputs**: this specification names no
 address for them, and a zero value reverts (`OwnableInvalidOwner` from OpenZeppelin for the owner,
 `ZeroAddress` for the treasury). `modelRegistry_` is the deployed `ModelRegistry`, immutable,
-`ModelRegistryInvalid` when it has no code. Base contracts: `Ownable2Step` (with the standard
+not checked by the constructor, which the launch
+runs before the registry exists; `stake`, `stakeWithTerms` and `fundBounty` call it before any token
+moves and revert while it has no code (`ModelRegistryInvalid` stays in the ABI and is not raised).
+Base contracts: `Ownable2Step` (with the standard
 `renounceOwnership`), `ReentrancyGuard`, `EIP712("SecurityStaking", "1")`; token movements use
 `SafeERC20`. Every state-changing function that moves tokens is `nonReentrant`.
 
@@ -251,6 +254,11 @@ because every position snapshots its terms (4.4).
 
 There is no freeze, delist, ban, pause, sweep or rescue. After `renounceOwnership` the
 configuration is final and every user flow keeps working.
+
+One power comes with the **treasury address**, not with the owner role: the treasury a position
+snapshotted can delay that position's release indefinitely, because the bonds it forfeits are paid
+to itself (section 9). Whoever chooses the treasury grants that power for every position opened
+while it is set, and neither `setTreasury` nor `renounceOwnership` takes it back for those.
 
 ### 4.3 Tokens, normalization and accounting
 
@@ -312,7 +320,9 @@ ACTIVE --commitChallenge--> CHALLENGE_COMMITTED --revealChallenge--> DISPUTED
 ```
 
 `RELEASED`, `SLASHED` and `TIMED_OUT` are terminal. Every position reaches a terminal state by
-calls anyone (or the auditor) can make, whatever the owner, the resolver or the oracle do.
+calls anyone (or the auditor) can make, whatever the owner, the resolver or the oracle do; new
+challenges can postpone it, each at the cost of a bond to everyone but the snapshotted treasury
+(section 9).
 
 `release(positionId)`: `PositionNotFound`; `WrongState` unless `ACTIVE`; `NotAuditor`;
 `ChallengeWindowOpen(challengeDeadline)` while `now < challengeDeadline`. Credits the auditor with
@@ -351,7 +361,8 @@ hidden until the bond is locked.
 `RevealWindowOpen` while `now <= revealDeadline`. The whole bond is credited to the treasury, the
 challenge is cleared, the state returns to `ACTIVE` and
 `challengeDeadline += now - committedAt`: the challenge window's clock is paused while a challenge
-is live, so occupying the single slot costs a bond and buys no time. Emits `ChallengeExpired`.
+is live, so occupying the single slot costs a bond and buys no time. The exception is the snapshotted
+treasury, which receives the bond it forfeits (section 9). Emits `ChallengeExpired`.
 
 ### 4.6 Dispute oracle (imd.fun / ERC-8004 panel, N of M)
 
@@ -478,7 +489,9 @@ with `NothingToWithdraw` for a zero credit and emit `Withdrawn(account, token, a
 
 ## 5. AgentReputationAdapter
 
-`constructor(address modelRegistry_)`: `ModelRegistryInvalid` when the address has no code. The
+`constructor(address modelRegistry_)`: the address is not checked, since the launch runs constructors
+before the registry exists; `attest` and `submitBenchmark` call it before anything is recorded and
+revert while it has no code (`ModelRegistryInvalid` stays in the ABI and is not raised). The
 binding is immutable. No owner, no admin, no setter, no fee, nothing to pause; records are
 append-only. State-changing functions are `nonReentrant` because they call caller-supplied
 contracts.
@@ -532,7 +545,8 @@ and reverts with `FeedbackNotRecorded` unless `feedbackIndex == before + 1`. It 
 
 In the registry the feedback's `clientAddress` is the adapter, so the registry's own rule against
 self-feedback sees the adapter and not the caller; the `SelfBenchmark` check is what keeps an
-agent's controller from rating its own agent through the adapter. The adapter never calls
+agent's controller from rating its own agent through the adapter. Both rules count ERC-721 approvals,
+which only the subject's owner grants, so that owner can refuse benchmarks (section 9). The adapter never calls
 `revokeFeedback`, so feedback given through it stays. That `subjectAgentId` is the agent that
 serves or represents `commitHash` is the attester's claim; the adapter does not verify it.
 
@@ -563,7 +577,7 @@ Order and inputs. No address is fixed by this specification and none is invented
 
 1. `ModelRegistry()`.
 2. `SecurityStaking(initialOwner, initialTreasury, modelRegistry)` — owner and treasury supplied
-   at launch by the requester.
+   at launch by the requester: both are `$owner`, who moves the treasury later with `setTreasury`.
 3. `AgentReputationAdapter(modelRegistry)`.
 
 Afterwards the owner calls `addSupportedStablecoin` and `setDisputeResolver` with addresses the
@@ -594,6 +608,23 @@ registry's EIP-712 type; the protocol never calls `setAgentWallet`, only `getAge
 - **Repeated challenges.** Each failed challenge costs the challenger a bond and delays the
   auditor's release by its duration; the number of rounds is not capped, since a cap would let a
   colluding challenger exhaust it.
+- **The treasury as challenger.** A forfeited bond goes whole to the treasury the position
+  snapshotted. That account, or an address it funds, can commit, let the reveal window pass, expire
+  and withdraw its own bond again without end: the position stays open, stake and accrued bounty stay
+  locked, and the only cost is gas. Repeating rejected challenges costs it 1% of the stake per round.
+  It can take nothing this way. Every position trusts its treasury for this; an auditor sees the
+  address in `treasury()` and pins it with `stakeWithTerms`. Choose a treasury that has no interest in
+  blocking auditors, such as a splitter or a multisig
+  (`test_Residual_SnapshottedTreasuryCanHoldAPositionOpenForGasOnly`).
+- **The rated agent's owner can refuse benchmarks.** The owner of `subjectAgentId` can approve the
+  adapter (`approve` or `setApprovalForAll`): an ERC-8004 reputation registry then refuses the
+  adapter's feedback as self-feedback and every `submitBenchmark` about that agent reverts. It can
+  instead approve one attester, whose benchmarks then revert with `SelfBenchmark`. It can lift the
+  approval for a submission it likes. So the benchmarks of an agent are a set its owner may have
+  curated: consumers MUST NOT read the absence of a low score as evidence, and should look at the
+  subject's approvals. `attest` is not affected
+  (`test_Residual_SubjectOwnerApprovingTheAdapterBlocksBenchmarks`,
+  `test_Residual_SubjectOwnerApprovingAnAttesterBlocksThatAttesterOnly`).
 - **Bounty timing.** A bounty is shared by the stake present when it is funded; a late staker does
   not share earlier funding, and a staker present at funding still serves the full challenge period.
 - **Content.** Slugs can be squatted; manifests and evidence are off-chain and unverified; the

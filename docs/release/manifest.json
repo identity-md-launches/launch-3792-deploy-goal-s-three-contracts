@@ -4,8 +4,8 @@
   "network": { "name": "sepolia", "chainId": 11155111 },
   "toolchain": {
     "forge": "1.9.0 (6056c5845d34205a83cf7108042adb137325c9df)",
-    "solc": "0.8.38+commit.1835d247",
-    "solcSelector": "--use 0.8.38",
+    "solc": "0.8.28+commit.7893614a",
+    "solcSelector": "--use 0.8.28",
     "solcSelectorNote": "foundry.toml does not pin solc; pass the selector on the command line (or FOUNDRY_SOLC_VERSION) to reproduce without changing configuration"
   },
   "buildSettings": {
@@ -26,20 +26,20 @@
   },
   "sources": {
     "digestRule": "sha256 over the lines <sha256><two spaces><path> of every *.sol file under the directory, sorted bytewise by path (find DIR -type f -name *.sol | LC_ALL=C sort | xargs sha256sum | sha256sum)",
-    "production": { "directory": "src", "files": 11, "digest": "sha256:0d1b2552d2d5e8635d327a2f855a85710597d7f8b5b74a32075102c3bcabd4eb" },
-    "tests": { "directory": "test", "files": 35, "digest": "sha256:b5bccbdf1387833b7f84346c873d9a411807adbeb81908f2872bd5d5217ae9b7" },
+    "production": { "directory": "src", "files": 11, "digest": "sha256:b94862fe4d1333ecc1327938addd459db929299deb59ed701a509533dafb3283" },
+    "tests": { "directory": "test", "files": 35, "digest": "sha256:f5972a71738176b251e63ada2542e4f0ab2310fbb18741719f499744e69ae17f" },
     "scripts": { "directory": "script", "files": 1, "digest": "sha256:994d2122be20e613e9a5ec54b1c5cf79dfd1d24f5349b9c65bceeabc3ccc3125" },
     "dependencies": { "directory": "lib", "files": 400, "digest": "sha256:f7f4d556f60b06bfc5533c4bf24a11cb7f4edde94f58d96772b65b1f046ee9cb" },
     "productionFiles": {
-      "src/AgentReputationAdapter.sol": "sha256:299d50fd6f17810cc40fd88430675c4a5339c4df4a0c5ef3bb55da5c31329f6f",
+      "src/AgentReputationAdapter.sol": "sha256:c3c94287a371a115c574f994b78a5887e70d0cd9e86fd433c842e4b38ce9032d",
       "src/ModelRegistry.sol": "sha256:2507273f5815280d69356c616a3e65824aadbb3d305a15df1cf781e18ca4a2c8",
-      "src/SecurityStaking.sol": "sha256:55680fd1eea1b5f6644eed5afbe508405b97c075937c3edf23d999153e42c5cb",
-      "src/interfaces/IAgentReputationAdapter.sol": "sha256:3246db407e9ac5ea8aaeec533f31441ea64e573ddff2aea61b21bf1d29859615",
+      "src/SecurityStaking.sol": "sha256:0bccc38974e932798f927d2475b5c6198bd99291a77542dfae3a73c2bc36c369",
+      "src/interfaces/IAgentReputationAdapter.sol": "sha256:b12d7b7d203088c6f53b4313493829e67d0273e3204eb8d3ce19126ffccba9e4",
       "src/interfaces/IDisputeResolver.sol": "sha256:778544523786da1b0812443626f125bd8d426dca5ac2c2b1273b20103e14e78d",
       "src/interfaces/IERC8004Identity.sol": "sha256:93448d74638a18a3c358ae5ea2c019b69ad6f28ce3fab9d12444e05875f7f52b",
       "src/interfaces/IERC8004Reputation.sol": "sha256:5a20375d97df1fba3d5c9af5d99e04c89bed11e15426af0f5b21155a28ab9ef8",
       "src/interfaces/IModelRegistry.sol": "sha256:7535013b44014c6ee03397d210f942887510222a9fad84f6582c816ea5e5fd6c",
-      "src/interfaces/ISecurityStaking.sol": "sha256:0798d3f5525866fb515aa27e8d4d808676eb74b41aaba927cf206c503d4ff2e1",
+      "src/interfaces/ISecurityStaking.sol": "sha256:911a4b3e6a64351bddb16ba4996c8c69f656d3e687f1619251f213ecdc144210",
       "src/interfaces/ModelHubSpec.sol": "sha256:560698bbd654fb00c081e4779bb7c199c66363819a8273f4d7209c7024ecaa2f",
       "src/staking/BountyPool.sol": "sha256:04f34947fcc89f857dc100d03b31c7c3446723bbea38346c5350dfcc677bba65"
     }
@@ -50,14 +50,14 @@
       "abi": "abi/ModelRegistry.json",
       "abiSha256Compact": "e8942fdf60364018547c865dc5e1f91c02df845747ff635ad5ec0c71d9e25592",
       "metadata": "docs/release/metadata/ModelRegistry.json",
-      "metadataSha256Compact": "26d39f1f124e4b3382e3304b7acae47688e390493c2676c9107b2dacd39e8a62",
-      "creationCodeKeccak256": "0x68c2d78ea24c7de3662218667e23ae126aa870062989c2892b8a6738d779253e",
-      "creationCodeBytes": 10693,
-      "runtimeCodeKeccak256": "0x58992d72d74250dccd4b22aefe514f891b54d79199ba560c1a74a7b4d4fa6921",
-      "runtimeCodeBytes": 10188,
-      "runtimeMarginBytes": 14388,
-      "initcodeMarginBytes": 38459,
-      "measuredDeploymentSizeBytes": 10693,
+      "metadataSha256Compact": "8bbe054792ef8a7f62ffe83cf68c17bd876e84098558c7e2f1a648e0f9556204",
+      "creationCodeKeccak256": "0xa7c845545ca9c4a92c3ba76f7f207ffd834113279d1871054263b05ae1cfe0ce",
+      "creationCodeBytes": 10681,
+      "runtimeCodeKeccak256": "0xcfbe54652370e2c813715488512ec010ea1a44a25bdede54b4a159989522eb0f",
+      "runtimeCodeBytes": 10176,
+      "runtimeMarginBytes": 14400,
+      "initcodeMarginBytes": 38471,
+      "measuredDeploymentSizeBytes": 10681,
       "gasReportFunctions": 41
     },
     "SecurityStaking": {
@@ -65,14 +65,14 @@
       "abi": "abi/SecurityStaking.json",
       "abiSha256Compact": "434d6c74d60dc4a86f12a9e1740de54331b89d1e01c0aeebc80ab9b66246a384",
       "metadata": "docs/release/metadata/SecurityStaking.json",
-      "metadataSha256Compact": "31ae1892b9598e930aa148ad22eae21da95738f98426f297b0da89acd784aceb",
-      "creationCodeKeccak256": "0xb8ddfd37d1096fa104cde12cd342b79923305f766e569d42c5ab5a5f53a3b61a",
-      "creationCodeBytes": 21510,
-      "runtimeCodeKeccak256": "0x5b9f0f892cc37c0a08e50095cb4adafe53291b38804868bbf60b0edc500cd87f",
+      "metadataSha256Compact": "04b1c944d25ac4c6ce5259532d7ddfadb9bcc79c62cdd8fd2fc72d9338d88ac7",
+      "creationCodeKeccak256": "0xbb97b67b2cf2a0844c660a183e948ee223a88da1d73161807472d1d3d973d50a",
+      "creationCodeBytes": 21468,
+      "runtimeCodeKeccak256": "0x331b64ffca9067031c8f2aceeedf4fcfc65b9b1b6593c617332cf6ef77bd2592",
       "runtimeCodeBytes": 20491,
       "runtimeMarginBytes": 4085,
-      "initcodeMarginBytes": 27642,
-      "measuredDeploymentSizeBytes": 21606,
+      "initcodeMarginBytes": 27684,
+      "measuredDeploymentSizeBytes": 21564,
       "gasReportFunctions": 47
     },
     "AgentReputationAdapter": {
@@ -80,22 +80,22 @@
       "abi": "abi/AgentReputationAdapter.json",
       "abiSha256Compact": "f86f9728cc248a7e7e33ec1e23a8bbb2d870d486f3558fec958dcc4268c4cdfa",
       "metadata": "docs/release/metadata/AgentReputationAdapter.json",
-      "metadataSha256Compact": "28d42d9cb95ab15733ff9bc28cab81efae395b43ff85f07c569d4ca50ee46eec",
-      "creationCodeKeccak256": "0x99edc9edfa722786fced7a3af61fcf145eac77fb5f89d43a4bb59a45c2013e8a",
-      "creationCodeBytes": 8061,
-      "runtimeCodeKeccak256": "0x90b8073718942cb7da7fb182bcfca7fdf15c071e46da180818c9a6ac78bb4b3a",
-      "runtimeCodeBytes": 7838,
-      "runtimeMarginBytes": 16738,
-      "initcodeMarginBytes": 41091,
-      "measuredDeploymentSizeBytes": 8093,
+      "metadataSha256Compact": "da23b77dbc8dae8d8377b8503ad4e4621bca0b170f77d7904e5fb4b1ff06c4eb",
+      "creationCodeKeccak256": "0x5d45d93cb521d804b9360a46125853b489d94de90937f205b79d9c2dcfcfd057",
+      "creationCodeBytes": 8004,
+      "runtimeCodeKeccak256": "0xbd30f160f65a2ae1ebd2927e1515919ae717a8f8e1b7fdf714e3998606e29016",
+      "runtimeCodeBytes": 7823,
+      "runtimeMarginBytes": 16753,
+      "initcodeMarginBytes": 41148,
+      "measuredDeploymentSizeBytes": 8036,
       "gasReportFunctions": 21
     }
   },
   "bytecodeNote": "keccak256 of the compiler output without constructor arguments; runtime code is as emitted, with immutables still zero, so it differs from the code at a deployed address wherever an immutable is set. Compact sha256 is sha256 of the JSON with all spaces, tabs and newlines removed.",
   "tests": {
-    "command": "forge test --offline --use 0.8.38 --gas-report",
+    "command": "forge test --offline --use 0.8.28 --gas-report",
     "suites": 23,
-    "passed": 431,
+    "passed": 435,
     "failed": 0,
     "skipped": 0,
     "fuzzTests": 52,
@@ -111,17 +111,17 @@
     "perSuite": "docs/release/tests/suites.tsv"
   },
   "coverage": {
-    "command": "forge coverage --offline --use 0.8.38 --report lcov",
+    "command": "forge coverage --offline --use 0.8.28 --report lcov",
     "gate": "strictly more than 95% of lines AND of branches, per production file and combined; zero denominators rejected",
     "raw": "docs/release/coverage/production.lcov",
     "files": {
-      "src/AgentReputationAdapter.sol": { "lines": [73, 73], "branches": [24, 24], "functions": [14, 14] },
+      "src/AgentReputationAdapter.sol": { "lines": [72, 72], "branches": [23, 23], "functions": [14, 14] },
       "src/ModelRegistry.sol": { "lines": [168, 168], "branches": [21, 21], "functions": [43, 43] },
-      "src/SecurityStaking.sol": { "lines": [343, 343], "branches": [81, 81], "functions": [48, 48] },
+      "src/SecurityStaking.sol": { "lines": [343, 343], "branches": [80, 80], "functions": [48, 48] },
       "src/interfaces/ModelHubSpec.sol": { "lines": [66, 66], "branches": [10, 10], "functions": [24, 24] },
       "src/staking/BountyPool.sol": { "lines": [18, 18], "branches": [6, 6], "functions": [4, 4] }
     },
-    "combined": { "lines": [668, 668], "branches": [142, 142], "functions": [133, 133] },
+    "combined": { "lines": [667, 667], "branches": [140, 140], "functions": [133, 133] },
     "pairOrder": "[covered, instrumented]"
   },
   "gas": {
@@ -135,8 +135,8 @@
     "kind": "internal reviews by the pipeline that wrote the code; not an independent audit",
     "reports": {
       "docs/audit/registry.md": "sha256:98a2a9a3271c3a558759bc26f593810938dbbbad195078b236555c8d1905327e",
-      "docs/audit/staking.md": "sha256:69368a17f766f79890732453b7bcdb02d81be9a13bf2d913d8db3f9c7ebdd304",
-      "docs/audit/adapter.md": "sha256:68f28e554e44e17e024c09ae034b571e8994d8975dae9c57057785a753cf7d12",
+      "docs/audit/staking.md": "sha256:a2ccbd10cadb5e5684922cc48dd847b2f9b23979541d1397a76af4f4671e5f7a",
+      "docs/audit/adapter.md": "sha256:5959054bcacb028052b09fc59b5d5a96a5a76ec3cbc0fd89b30707dddbf789c8",
       "docs/audit/invariants.md": "sha256:88036a3de51eceea04a9857047dd84956e515bab387a17cf0b51ca18c48be9d1",
       "docs/audit/integration.md": "sha256:11fa9ef3ce26d439b74eba98fd344f78fc3782d987c2319a5a863ea9a7cd24ca",
       "docs/audit/remediation.md": "sha256:95bc7a246d5f982f9d04f13aa2f302bceb69f4aad9c6500d05af51bd76cb03c9"

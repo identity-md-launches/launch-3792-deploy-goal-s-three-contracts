@@ -10,9 +10,7 @@ import {MockERC20, MockFeeOnTransferERC20} from "../mocks/MockERC20.sol";
 import {MockDisputeResolver} from "../mocks/MockDisputeResolver.sol";
 import {MockERC1271Wallet} from "../mocks/MockERC1271Wallet.sol";
 import {StakingBase} from "./StakingBase.sol";
-import {
-    ReentrantERC20, ShrinkingERC20, BonusERC20, BlockingERC20, NoDecimalsToken
-} from "./mocks/HostileTokens.sol";
+import {ReentrantERC20, ShrinkingERC20, BonusERC20, BlockingERC20, NoDecimalsToken} from "./mocks/HostileTokens.sol";
 
 contract SecurityStakingTest is StakingBase {
     uint256 internal constant S = 1_000e6;
@@ -42,9 +40,7 @@ contract SecurityStakingTest is StakingBase {
         assertEq(s.bountyFeeBps(), 500);
         assertEq(s.supportedStablecoinCount(), 0);
         assertEq(s.positionCount(), 0);
-        assertEq(
-            s.DOMAIN_SEPARATOR(), ModelHubSpec.domainSeparator("SecurityStaking", "1", block.chainid, address(s))
-        );
+        assertEq(s.DOMAIN_SEPARATOR(), ModelHubSpec.domainSeparator("SecurityStaking", "1", block.chainid, address(s)));
     }
 
     function test_Constructor_RevertsOnZeroOwner() public {
@@ -57,9 +53,33 @@ contract SecurityStakingTest is StakingBase {
         new SecurityStaking(owner, address(0), address(registry));
     }
 
-    function test_Constructor_RevertsOnRegistryWithoutCode() public {
-        vm.expectRevert(_err(ISecurityStaking.ModelRegistryInvalid.selector));
-        new SecurityStaking(owner, treasury, makeAddr("eoa"));
+    /// @dev The launch rehearses constructors before the registry exists, so the constructor accepts
+    ///      an address without code. No token can enter through it: every entry point that pulls a
+    ///      stake or a bounty calls the registry first and reverts, with empty data, while it has none.
+    function test_Constructor_RegistryWithoutCodeCanNeverTakeAToken() public {
+        address noCode = makeAddr("eoa");
+        SecurityStaking s = new SecurityStaking(owner, treasury, noCode);
+        assertEq(s.modelRegistry(), noCode);
+        vm.startPrank(owner);
+        s.addSupportedStablecoin(address(usdc));
+        s.setDisputeResolver(address(resolver), 2);
+        vm.stopPrank();
+
+        usdc.mint(auditor, 1_000e6);
+        bytes32 terms = s.currentTermsHash();
+        vm.startPrank(auditor);
+        usdc.approve(address(s), type(uint256).max);
+        vm.expectRevert(bytes(""));
+        s.stake(COMMIT, address(usdc), 100e6);
+        vm.expectRevert(bytes(""));
+        s.stakeWithTerms(COMMIT, address(usdc), 100e6, terms);
+        vm.expectRevert(bytes(""));
+        s.fundBounty(COMMIT, address(usdc), 100e6);
+        vm.stopPrank();
+
+        assertEq(s.positionCount(), 0);
+        assertEq(usdc.balanceOf(address(s)), 0);
+        assertEq(usdc.balanceOf(auditor), 1_000e6);
     }
 
     // ------------------------------------------------------------- owner ops
@@ -1213,9 +1233,7 @@ contract SecurityStakingTest is StakingBase {
         identity.transferFrom(panelSigners[2], stranger, panelAgentIds[2]);
         ISecurityStaking.VerdictSignature[] memory sigs = _sigs(id, true, 1, 2);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                ISecurityStaking.SignerNotAgentAuthority.selector, panelSigners[2], panelAgentIds[2]
-            )
+            abi.encodeWithSelector(ISecurityStaking.SignerNotAgentAuthority.selector, panelSigners[2], panelAgentIds[2])
         );
         staking.resolveDispute(id, true, panelSigners, panelAgentIds, sigs);
     }

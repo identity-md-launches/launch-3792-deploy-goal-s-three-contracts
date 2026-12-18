@@ -113,7 +113,9 @@ contract ModelHubInvariantTest is Test {
     ///      done real work, so no invariant above was checked against an idle system.
     function afterInvariant() public {
         _allChecks();
-        assertGt(registryHandler.totalOk() + stakingHandler.totalOk() + adapterHandler.totalOk(), 8, "run did real work");
+        assertGt(
+            registryHandler.totalOk() + stakingHandler.totalOk() + adapterHandler.totalOk(), 8, "run did real work"
+        );
         assertGe(registryHandler.ghostRepoCount(), 2, "repositories exist");
         assertGe(stakingHandler.posCount(), 2, "positions exist");
         if (vm.envOr("HUB_INVARIANT_STATS", false)) _accumulateStats();
@@ -252,7 +254,11 @@ contract ModelHubInvariantTest is Test {
         assertTrue(h.renounced(), "renounced");
         _allChecks();
         for (uint256 t = 0; t < 3; ++t) {
-            assertEq(staking.totalAccounted(address(h.tokens(t))), h.gBountyFunded(t) - h.gBountyPaid(t), "only bounty dust is left");
+            assertEq(
+                staking.totalAccounted(address(h.tokens(t))),
+                h.gBountyFunded(t) - h.gBountyPaid(t),
+                "only bounty dust is left"
+            );
         }
     }
 
@@ -358,14 +364,17 @@ contract ModelHubInvariantTest is Test {
         uint256 run = vm.envOr("HUB_STAT_RUN", uint256(0)) + 1;
         vm.setEnv("HUB_STAT_RUN", vm.toString(run));
         console2.log(table);
-        if (run == vm.envOr("HUB_INVARIANT_STATS_RUNS", uint256(32))) revert(string.concat("STATS runs=", vm.toString(run), table));
+        if (run == vm.envOr("HUB_INVARIANT_STATS_RUNS", uint256(32))) {
+            revert(string.concat("STATS runs=", vm.toString(run), table));
+        }
     }
 
     function _accumulate(string memory prefix, HubHandlerBase h) internal returns (string memory out) {
         uint256 n = h.opCount();
         for (uint256 i = 0; i < n; ++i) {
             (string memory name, uint256 calls, uint256 oks) = h.opAt(i);
-            string memory key = string.concat("HUB_STAT_", vm.toString(uint256(keccak256(bytes(string.concat(prefix, name))))));
+            string memory key =
+                string.concat("HUB_STAT_", vm.toString(uint256(keccak256(bytes(string.concat(prefix, name))))));
             calls += vm.envOr(string.concat(key, "_C"), uint256(0));
             oks += vm.envOr(string.concat(key, "_O"), uint256(0));
             vm.setEnv(string.concat(key, "_C"), vm.toString(calls));

@@ -50,9 +50,22 @@ contract AgentReputationAdapterTest is Test {
 
     // ------------------------------------------------------------ constructor
 
-    function test_ConstructorRevertsOnNonContract() public {
-        vm.expectRevert(IAgentReputationAdapter.ModelRegistryInvalid.selector);
-        new AgentReputationAdapter(address(0xBEEF));
+    /// @dev The launch rehearses constructors before the registry exists, so the constructor accepts
+    ///      an address without code; nothing can be recorded through it, nor any feedback given.
+    function test_RegistryWithoutCodeCanNeverRecordAnything() public {
+        AgentReputationAdapter unbound = new AgentReputationAdapter(address(0xBEEF));
+        assertEq(unbound.modelRegistry(), address(0xBEEF));
+
+        vm.startPrank(owner);
+        vm.expectRevert(bytes(""));
+        unbound.attest(address(identity), agentId, commitHash, bytes32(0), bytes32(0), "");
+        vm.expectRevert(bytes(""));
+        unbound.submitBenchmark(_input(agentId, subjectAgentId));
+        vm.stopPrank();
+
+        assertEq(unbound.attestationCount(), 0);
+        assertEq(unbound.benchmarkCount(), 0);
+        assertEq(reputation.getLastIndex(subjectAgentId, address(unbound)), 0);
     }
 
     function test_ConstructorStoresRegistry() public view {
@@ -67,7 +80,8 @@ contract AgentReputationAdapterTest is Test {
             0, commitHash, address(identity), agentId, owner, bytes32("schema"), bytes32("claim"), "ipfs://claim"
         );
         vm.prank(owner);
-        uint256 id = adapter.attest(address(identity), agentId, commitHash, bytes32("schema"), bytes32("claim"), "ipfs://claim");
+        uint256 id =
+            adapter.attest(address(identity), agentId, commitHash, bytes32("schema"), bytes32("claim"), "ipfs://claim");
 
         assertEq(id, 0);
         assertEq(adapter.attestationCount(), 1);
@@ -220,7 +234,11 @@ contract AgentReputationAdapterTest is Test {
 
     // ------------------------------------------------------------ submitBenchmark
 
-    function _input(uint256 agentId_, uint256 subjectAgentId_) internal view returns (IAgentReputationAdapter.BenchmarkInput memory) {
+    function _input(uint256 agentId_, uint256 subjectAgentId_)
+        internal
+        view
+        returns (IAgentReputationAdapter.BenchmarkInput memory)
+    {
         return IAgentReputationAdapter.BenchmarkInput({
             identityRegistry: address(identity),
             reputationRegistry: address(reputation),
@@ -412,7 +430,9 @@ contract AgentReputationAdapterTest is Test {
         input.reputationRegistry = address(wrong);
 
         vm.expectRevert(
-            abi.encodeWithSelector(IAgentReputationAdapter.NamespaceMismatch.selector, address(identity), address(0x1234))
+            abi.encodeWithSelector(
+                IAgentReputationAdapter.NamespaceMismatch.selector, address(identity), address(0x1234)
+            )
         );
         vm.prank(owner);
         adapter.submitBenchmark(input);

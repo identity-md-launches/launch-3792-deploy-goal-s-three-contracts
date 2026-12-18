@@ -83,14 +83,14 @@ schemes (including post-quantum ones) work without a contract change.
 ## Build and test
 
 Requires Foundry. `foundry.toml` does not pin the compiler, so pass it on the command line. The
-release evidence in this repository was produced with **solc 0.8.38+commit.1835d247**:
+release evidence in this repository was produced with **solc 0.8.28+commit.7893614a**:
 
 ```sh
-forge build --offline --use 0.8.38
-forge test --offline --use 0.8.38                 # full suite
-forge test --offline --use 0.8.38 --gas-report    # with the gas tables
-forge coverage --offline --use 0.8.38 --report summary
-forge build --offline --use 0.8.38 --sizes
+forge build --offline --use 0.8.28
+forge test --offline --use 0.8.28                 # full suite
+forge test --offline --use 0.8.28 --gas-report    # with the gas tables
+forge coverage --offline --use 0.8.28 --report summary
+forge build --offline --use 0.8.28 --sizes
 
 # one area at a time
 forge test --offline --match-path 'test/registry/*.t.sol'
@@ -182,6 +182,18 @@ without its bounty, and a self-challenge cannot be detected on chain.
 
 These reviews were written by the same pipeline that wrote the code. **They are not an
 independent audit**, and every dispute resolver and ERC-8004 registry in the tests is a mock.
+
+An audit of the code as imported for the launch later reported three limits these reviews missed. They
+follow from the specified design and were kept, because the launch brief asks for no change of
+behaviour; docs/SPEC.md section 9 states them in full:
+
+- the treasury a position snapshotted can hold that position open indefinitely for gas only. The
+  launch owner is the first treasury: move it with `setTreasury` before staking opens if auditors
+  should not have to trust the owner for this;
+- the owner of a rated agent can block all benchmarks about it by approving the adapter as its
+  ERC-721 operator, so a missing low score is not evidence;
+- the same owner can block one chosen attester by approving that attester.
+
 The release review, when it lands, is `docs/audit/release.md` and `docs/release/review.json`.
 
 ## Preparing the Sepolia deployment
@@ -191,12 +203,12 @@ Launcher, from trunk, three deployments, all or nothing. Broadcasting with the s
 launch path.
 
 1. Run `sh script/release/check.sh` and confirm it exits 0.
-2. Choose the owner and treasury addresses for `SecurityStaking`. The repository names neither and
-   has no default.
+2. The owner and the initial treasury of `SecurityStaking` are both the launch owner (`$owner`). The
+   repository names no address and has no default.
 3. Rehearse offline, with no broadcast:
 
    ```sh
-   forge script script/deploy/Deploy.s.sol --offline --use 0.8.38 --chain 11155111 \
+   forge script script/deploy/Deploy.s.sol --offline --use 0.8.28 --chain 11155111 \
      --sig "run(address,address)" "$OWNER" "$TREASURY"
    ```
 
@@ -208,9 +220,12 @@ launch path.
    3. `AgentReputationAdapter(modelRegistry)`
 5. After the launch, run the read-only `check(...)` entry point of the deploy script against the
    new addresses and verify the sources on the explorer with compiler
-   `0.8.38+commit.1835d247`, 200 optimizer runs and EVM version `cancun` (commands in
+   `0.8.28+commit.7893614a`, 200 optimizer runs and EVM version `cancun` (commands in
    `docs/DEPLOY.md`). The launched creation code must hash to the `creationCodeKeccak256` values in
-   `docs/release/manifest.json`.
+   `docs/release/manifest.json`. `foundry.toml` does not pin the compiler: if the launch was built with
+   another version, read it from the launch's artifacts, run
+   `sh script/release/generate.sh <version>` on the launched commit, compare with those values and
+   verify with that version. The behaviour is the same, the bytecode is not.
 6. Owner configuration, in this order. Staking reverts until the first two are done:
    1. `addSupportedStablecoin(token)` for each stablecoin (6 to 18 decimals, permanent, at most 32)
    2. `setDisputeResolver(resolver, threshold)`
@@ -220,8 +235,5 @@ launch path.
    unusable.
 7. Record the addresses, transaction hashes and verification links. Until then they stay `pending`.
 
-`docs/DEPLOY.md` names the same compiler, and its section 2 figures for `ModelRegistry` and
-`AgentReputationAdapter` equal the manifest. Its `SecurityStaking` row (creation code hash, sizes
-and gas) predates the remediation changes: for `SecurityStaking` use the figures in
-`docs/release/manifest.json` and `docs/gas-report.md`. Correcting that row is an out-of-scope
-update to the deployment guide.
+`docs/DEPLOY.md` names the same compiler and the same figures. What changed in the code for this
+launch, and why, is in [ADAPTATION.md](ADAPTATION.md).

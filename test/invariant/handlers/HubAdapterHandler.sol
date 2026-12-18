@@ -180,7 +180,8 @@ contract HubAdapterHandler is HubHandlerBase {
     {
         bytes32 schema = keccak256(abi.encode("schema", seed_ % 3));
         bytes32 claimHash = keccak256(abi.encode("claim", seed_));
-        string memory uri = mode == 0 ? string(new bytes(257)) : string.concat("ipfs://claim/", vm.toString(seed_ % 997));
+        string memory uri =
+            mode == 0 ? string(new bytes(257)) : string.concat("ipfs://claim/", vm.toString(seed_ % 997));
         address idRegistry = mode == 1 ? actor(3) : address(identity);
         bool expected = mode == 2 && registry.commitExists(commitHash) && isAuthority(agentId, caller);
         bool ok;
@@ -190,7 +191,9 @@ contract HubAdapterHandler is HubHandlerBase {
             id = attestationId;
             if (id != _attestations.length) _violate("attest: id is not the next index");
             _attestations.push(
-                GAttestation(agentId, caller, commitHash, schema, claimHash, uint64(block.timestamp), keccak256(bytes(uri)))
+                GAttestation(
+                    agentId, caller, commitHash, schema, claimHash, uint64(block.timestamp), keccak256(bytes(uri))
+                )
             );
             _attestationsOf[commitHash].push(id);
             _touch(commitHash);
@@ -199,10 +202,14 @@ contract HubAdapterHandler is HubHandlerBase {
     }
 
     /// @param mode 0 empty tag, 1 nineteen decimals, 2 reputation registry of another namespace, 3 well-formed.
-    function doBenchmark(address caller, uint256 agentId, uint256 subject, bytes32 commitHash, uint256 seed_, uint8 mode)
-        public
-        returns (uint256 id)
-    {
+    function doBenchmark(
+        address caller,
+        uint256 agentId,
+        uint256 subject,
+        bytes32 commitHash,
+        uint256 seed_,
+        uint8 mode
+    ) public returns (uint256 id) {
         IAgentReputationAdapter.BenchmarkInput memory input;
         input.identityRegistry = address(identity);
         input.reputationRegistry = mode == 2 ? address(otherReputation) : address(reputation);
@@ -275,7 +282,9 @@ contract HubAdapterHandler is HubHandlerBase {
                 _feedbackCount[_agents[i]],
                 "one ERC-8004 feedback per benchmark"
             );
-            assertEq(otherReputation.getLastIndex(_agents[i], address(adapter)), 0, "no feedback in a foreign namespace");
+            assertEq(
+                otherReputation.getLastIndex(_agents[i], address(adapter)), 0, "no feedback in a foreign namespace"
+            );
         }
     }
 

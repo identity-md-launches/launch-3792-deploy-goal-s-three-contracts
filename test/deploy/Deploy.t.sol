@@ -259,36 +259,82 @@ contract DeployTest is Test {
         new SecurityStaking(owner, address(0), address(registry));
     }
 
-    function test_constructor_staking_registryWithoutCode() public {
-        vm.expectRevert(ISecurityStaking.ModelRegistryInvalid.selector);
-        new SecurityStaking(owner, treasury, address(0));
-        vm.expectRevert(ISecurityStaking.ModelRegistryInvalid.selector);
-        new SecurityStaking(owner, treasury, makeAddr("no code here"));
+    /// @dev The launch checks run each constructor on an empty chain, where `$contract:ModelRegistry`
+    ///      is an address without code. The constructors must succeed there and make no call to it.
+    function test_constructor_staking_registryNotDeployedYet() public {
+        address future = makeAddr("no code here");
+        vm.expectCall(future, "", 0);
+        SecurityStaking s = new SecurityStaking(owner, owner, future);
+        assertEq(s.modelRegistry(), future);
+        assertEq(s.owner(), owner);
+        assertEq(s.treasury(), owner);
     }
 
-    function test_constructor_adapter_registryWithoutCode() public {
-        vm.expectRevert(IAgentReputationAdapter.ModelRegistryInvalid.selector);
-        new AgentReputationAdapter(address(0));
-        vm.expectRevert(IAgentReputationAdapter.ModelRegistryInvalid.selector);
-        new AgentReputationAdapter(makeAddr("no code here"));
+    function test_constructor_adapter_registryNotDeployedYet() public {
+        address future = makeAddr("no code here");
+        vm.expectCall(future, "", 0);
+        assertEq(new AgentReputationAdapter(future).modelRegistry(), future);
     }
 
-    function testFuzz_constructor_registryMustHaveCode(address notDeployed) public {
+    /// @dev What the constructors used to refuse is refused at first use: a registry without code
+    ///      never takes a stake, a bounty or an attestation, whatever the address.
+    function testFuzz_firstUse_registryMustHaveCode(address notDeployed) public {
+        MockERC20 usdc = new MockERC20("USD Coin", "USDC", 6);
+        MockDisputeResolver resolver = _resolver();
+        SecurityStaking s = new SecurityStaking(owner, treasury, notDeployed);
+        AgentReputationAdapter a = new AgentReputationAdapter(notDeployed);
         vm.assume(notDeployed.code.length == 0);
-        vm.expectRevert(ISecurityStaking.ModelRegistryInvalid.selector);
-        new SecurityStaking(owner, treasury, notDeployed);
-        vm.expectRevert(IAgentReputationAdapter.ModelRegistryInvalid.selector);
-        new AgentReputationAdapter(notDeployed);
+        assumeNotPrecompile(notDeployed);
+
+        vm.startPrank(owner);
+        s.addSupportedStablecoin(address(usdc));
+        s.setDisputeResolver(address(resolver), 2);
+        vm.stopPrank();
+        usdc.mint(auditor, 200e6);
+        address identity = resolver.identityRegistry();
+
+        vm.startPrank(auditor);
+        usdc.approve(address(s), type(uint256).max);
+        vm.expectRevert(bytes(""));
+        s.stake(keccak256("c"), address(usdc), 100e6);
+        vm.expectRevert(bytes(""));
+        s.fundBounty(keccak256("c"), address(usdc), 100e6);
+        vm.expectRevert(bytes(""));
+        a.attest(identity, 1, keccak256("c"), bytes32(0), bytes32(0), "");
+        vm.stopPrank();
+        assertEq(usdc.balanceOf(auditor), 200e6);
+        assertEq(s.positionCount(), 0);
+        assertEq(a.attestationCount(), 0);
     }
 
-    /// @dev Wrong order: the registry reference of a launch must point at an earlier deployment.
-    function test_constructor_orderMatters_registryMustExistFirst() public {
-        address future = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
-        vm.expectRevert(ISecurityStaking.ModelRegistryInvalid.selector);
-        new SecurityStaking(owner, treasury, future);
+    /// @dev Wrong order: staking bound to a registry address that is deployed only afterwards takes
+    ///      nothing until the registry is there, and works from then on.
+    function test_firstUse_orderMatters_registryMustExistFirst() public {
+        MockERC20 usdc = new MockERC20("USD Coin", "USDC", 6);
+        MockDisputeResolver resolver = _resolver();
+        address future =
+            vm.computeCreate2Address(bytes32(0), keccak256(type(ModelRegistry).creationCode), address(this));
+        SecurityStaking s = new SecurityStaking(owner, treasury, future);
+        vm.startPrank(owner);
+        s.addSupportedStablecoin(address(usdc));
+        s.setDisputeResolver(address(resolver), 2);
+        vm.stopPrank();
+        usdc.mint(auditor, 100e6);
+        vm.prank(auditor);
+        usdc.approve(address(s), type(uint256).max);
+
+        vm.prank(auditor);
+        vm.expectRevert(bytes(""));
+        s.stake(keccak256("c"), address(usdc), 100e6);
+
+        registry = new ModelRegistry{salt: bytes32(0)}();
+        assertEq(address(registry), future);
+        bytes32 commitHash = _commit();
+        vm.prank(auditor);
+        assertEq(s.stake(commitHash, address(usdc), 100e6), 1);
     }
 
-    /// @dev The constructors check for code only. A contract that is not the registry is accepted
+    /// @dev The constructors do not check the registry. A contract that is not the registry is accepted
     ///      at construction; `verify` is what rejects such a launch.
     function test_verify_rejectsWiringToAnotherContract() public {
         address other = address(new NotARegistry());
@@ -662,6 +708,23 @@ contract DeployTest is Test {
         vm.prank(address(factory));
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(factory)));
         SecurityStaking(s).setTreasury(address(factory));
+    }
+
+    /// @dev The arguments of this launch: `$owner` is the owner and the first treasury, and moves the
+    ///      treasury afterwards.
+    function test_factoryLaunch_ownerIsTheInitialTreasury() public {
+        LauncherLikeFactory factory = new LauncherLikeFactory();
+        (address r, address s, address a) = factory.launch(
+            type(ModelRegistry).creationCode,
+            type(SecurityStaking).creationCode,
+            type(AgentReputationAdapter).creationCode,
+            owner,
+            owner
+        );
+        script.check(r, s, a, owner, owner);
+        vm.prank(owner);
+        SecurityStaking(s).setTreasury(treasury);
+        assertEq(SecurityStaking(s).treasury(), treasury);
     }
 
     /// @dev All or nothing: an invalid owner or treasury fails the whole launch, registry included.

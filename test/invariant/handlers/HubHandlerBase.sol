@@ -81,7 +81,9 @@ abstract contract HubHandlerBase is Test {
             ++totalOk;
         }
         if (expected != ok) {
-            _violate(string.concat(op, expected ? ": expected success but reverted" : ": expected revert but succeeded"));
+            _violate(
+                string.concat(op, expected ? ": expected success but reverted" : ": expected revert but succeeded")
+            );
         }
     }
 

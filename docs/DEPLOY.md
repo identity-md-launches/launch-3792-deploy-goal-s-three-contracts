@@ -15,13 +15,14 @@ and `test/deploy/Deploy.t.sol` proves it locally.
 | # | Contract | Source | Constructor | Launch argument mapping | Owner model |
 |---|---|---|---|---|---|
 | 1 | `ModelRegistry` | `src/ModelRegistry.sol` | `constructor()` | none | ownerless, immutable |
-| 2 | `SecurityStaking` | `src/SecurityStaking.sol` | `constructor(address initialOwner, address initialTreasury, address modelRegistry_)` | `initialOwner` = the launch owner (`$owner`); `initialTreasury` = launch-supplied static `address`; `modelRegistry_` = `$contract:ModelRegistry` | `Ownable2Step`, owner = launch owner |
+| 2 | `SecurityStaking` | `src/SecurityStaking.sol` | `constructor(address initialOwner, address initialTreasury, address modelRegistry_)` | `initialOwner` = the launch owner (`$owner`); `initialTreasury` = `$owner` as well, moved later with `setTreasury`; `modelRegistry_` = `$contract:ModelRegistry` | `Ownable2Step`, owner = launch owner |
 | 3 | `AgentReputationAdapter` | `src/AgentReputationAdapter.sol` | `constructor(address modelRegistry_)` | `modelRegistry_` = `$contract:ModelRegistry` | ownerless, immutable |
 
 Rules of the mapping:
 
-- **Order is fixed: 1, 2, 3.** Constructors 2 and 3 revert with `ModelRegistryInvalid` when the
-  registry address has no code, so the registry must be created first. 2 and 3 do not depend on
+- **Order is fixed: 1, 2, 3.** Constructors 2 and 3 store the registry address without
+  looking at it, so each can be rehearsed on a chain where the registry does not exist yet; every
+  function that uses the registry reverts while that address has no code. 2 and 3 do not depend on
   each other. A reference may only point at an earlier deployment of the same launch.
 - **Three deployments, nothing else.** No token, no dispute resolver, no ERC-8004 registry, no
   proxy and no library is deployed (`ModelHubSpec` and `BountyPool` contain only internal functions
@@ -58,7 +59,7 @@ commit, built with `forge build --offline`:
 
 | Setting | Value | Where it comes from |
 |---|---|---|
-| Compiler | `0.8.38+commit.1835d247` | artifact `metadata.compiler.version` |
+| Compiler | `0.8.28+commit.7893614a` | artifact `metadata.compiler.version` |
 | Language / pragma | Solidity, `^0.8.24` | sources |
 | Optimizer | enabled, 200 runs | `foundry.toml` |
 | EVM version | `cancun` | `foundry.toml` |
@@ -70,7 +71,7 @@ commit, built with `forge build --offline`:
 
 **The compiler is not pinned.** `foundry.toml` has no `solc` key, so forge picks the newest
 installed compiler that satisfies `^0.8.24`; on the machine that produced the table that was
-0.8.38. A different machine can pick a different patch version and produce different bytecode.
+0.8.28. A different machine can pick a different patch version and produce different bytecode.
 `foundry.toml` is outside this target's scope and must not change, so the rule is: **read the
 compiler from the launch build's own artifacts and pass exactly that version to every later CLI
 command** (`--use` for build and script, `--compiler-version` for verification):
@@ -83,8 +84,8 @@ jq -r '.metadata.compiler.version, .metadata.settings.optimizer, .metadata.setti
 ```
 
 With `bytecode_hash = "none"` each contract ends in the 12-byte CBOR trailer
-`a1 64 736f6c63 43 <major minor patch> 000a`, the compiler version and no source hash; for 0.8.38
-that is `a164736f6c6343000826000a`. `test_build_bytecodeHasNoMetadataHash` checks the trailer on all
+`a1 64 736f6c63 43 <major minor patch> 000a`, the compiler version and no source hash; for 0.8.28
+that is `a164736f6c634300081c000a`. `test_build_bytecodeHasNoMetadataHash` checks the trailer on all
 three deployed contracts, so a build with a metadata hash fails the suite.
 
 Reference figures of this commit with the settings above (they change with any change to `src/**`
@@ -92,12 +93,12 @@ or to the compiler; recompute with `forge inspect <Contract> bytecode | cast kec
 
 | Contract | Creation code | keccak256(creation code, no arguments) | Runtime | Creation gas (local gas report) |
 |---|---|---|---|---|
-| `ModelRegistry` | 10,693 bytes | `0x68c2d78ea24c7de3662218667e23ae126aa870062989c2892b8a6738d779253e` | 10,188 bytes | 2,262,393 |
-| `SecurityStaking` | 19,977 bytes + 96 of arguments | `0xbcbd8772462dacc0aa3b0f15cc3c7b69dc5d7656e14f68ab2d31996cc0ee1213` | 18,958 bytes | 4,308,606 |
-| `AgentReputationAdapter` | 8,061 bytes + 32 of arguments | `0x99edc9edfa722786fced7a3af61fcf145eac77fb5f89d43a4bb59a45c2013e8a` | 7,838 bytes | 1,775,354 |
+| `ModelRegistry` | 10,681 bytes | `0xa7c845545ca9c4a92c3ba76f7f207ffd834113279d1871054263b05ae1cfe0ce` | 10,176 bytes | 2,259,792 |
+| `SecurityStaking` | 21,468 bytes + 96 of arguments | `0xbb97b67b2cf2a0844c660a183e948ee223a88da1d73161807472d1d3d973d50a` | 20,491 bytes | 4,636,870 |
+| `AgentReputationAdapter` | 8,004 bytes + 32 of arguments | `0x5d45d93cb521d804b9360a46125853b489d94de90937f205b79d9c2dcfcfd057` | 7,823 bytes | 1,768,812 |
 
 All runtimes are under the 24,576-byte limit and all creation codes under 49,152 bytes. The three
-creations sum to 8,346,353 gas in the local report, before the launcher's own overhead; a launch
+creations sum to 8,665,474 gas in the local report, before the launcher's own overhead; a launch
 that records all three in one transaction must fit the chain's per-transaction gas cap.
 
 Deployed runtime code differs from the artifact's `deployedBytecode` only in immutables: the
@@ -139,12 +140,13 @@ rehearsal command, plus `--use <compiler from section 2>`.
 
 ## 4. Launch (imd.fun Contracts Launcher)
 
-Inputs the requester must supply; none has a default in this repository:
+Inputs of the launch; none has a default in this repository. The requester chose `$owner` for both
+addresses:
 
 | Input | Type | Used as |
 |---|---|---|
 | owner | `address`, non-zero, not a project contract | `SecurityStaking.initialOwner`; the only privileged account of the project |
-| treasury | `address`, non-zero, not a project contract | `SecurityStaking.initialTreasury`; receives 20% of every slash, the bounty fee and 90% of a rejected challenge bond, as pull credit |
+| treasury | `address`, non-zero, not a project contract | `SecurityStaking.initialTreasury`; receives 20% of every slash, the bounty fee and 90% of a rejected challenge bond, as pull credit. It can also hold open any position opened while it is set (docs/SPEC.md section 9), which is a reason to move it to a neutral address before staking opens |
 | chain | `11155111` | the only chain |
 
 Launch shape: source `trunk` (the repository's trunk commit, whose `foundry.toml` sets
@@ -215,11 +217,11 @@ forge verify-contract "$AGENT_REPUTATION_ADAPTER" src/AgentReputationAdapter.sol
 ```
 
 `$SOLC_VERSION` is the artifact's full version string (for this commit's build,
-`0.8.38+commit.1835d247`). Do not pass `--via-ir`. `bytecode_hash = "none"` is read from
+`0.8.28+commit.7893614a`). Do not pass `--via-ir`. `bytecode_hash = "none"` is read from
 `foundry.toml`. An explorer API key, if the verifier needs one, comes from the operator's
 environment and is never committed. `--verifier sourcify` is the keyless alternative.
 
-ABI export, from the same build (the files are produced by the reports target, not committed here):
+ABI export, from the same build (committed as `abi/<Contract>.json`):
 
 ```sh
 forge inspect ModelRegistry abi --json
@@ -272,27 +274,29 @@ Ownership:
 
 ## 7. Constructor and wiring review
 
-`src/**` was reviewed for constructor and wiring defects for this launch. **No defect was found and
-`src/**` is unchanged**, so the ABI of docs/SPEC.md is untouched. Observations that follow from the
+`src/**` was reviewed for constructor and wiring defects for this launch. The one change is the
+launch adaptation (ADAPTATION.md): the constructors no longer require the registry to have code. The
+ABI of docs/SPEC.md is untouched. Observations that follow from the
 specified design and are handled outside the contracts:
 
 | # | Observation | Handling |
 |---|---|---|
-| D-1 | Constructors 2 and 3 check only that `modelRegistry_` has code (SPEC 4 and 5), not that it is a `ModelRegistry`. A wrong contract would be bound immutably. | The launch passes `$contract:ModelRegistry`; `Deploy.verify`/`check` compare both bindings and the registry's EIP-712 domain (`test_verify_rejectsWiringToAnotherContract`). |
+| D-1 | Constructors 2 and 3 do not check `modelRegistry_` (SPEC 4 and 5): neither that it has code nor that it is a `ModelRegistry`. A wrong address would be bound immutably; one without code makes every function that uses the registry revert, so no token can enter. | The launch passes `$contract:ModelRegistry`; `Deploy.verify`/`check` compare both bindings and the registry's EIP-712 domain (`test_verify_rejectsWiringToAnotherContract`). |
 | D-2 | The constructor cannot reject an owner or treasury equal to a project contract, whose address does not exist yet. | `Deploy.verify` reverts with `ProjectContractAsRole`; in a script run that aborts the simulation before anything is sent. |
 | D-3 | `foundry.toml` does not pin `solc`, so the compiler depends on what is installed. | Out of scope here (configuration must not change). Record the compiler from the artifacts and pass it to every command (section 2). A later target that may edit configuration could pin it, but the trunk's `foundry.toml` is meant not to change once written. |
 | D-4 | Ownership is handed to the launch owner in the constructor (no acceptance step at launch), as specified. | The launch input is checked in the rehearsal; `check` confirms `owner()` after launch. |
 
 ## 8. Local tests
 
-`test/deploy/Deploy.t.sol` (45 tests, 3 of them fuzz) runs the script's `run` on a local chain with
+`test/deploy/Deploy.t.sol` (46 tests, 3 of them fuzz) runs the script's `run` on a local chain with
 chain id 11155111 and covers: exactly three creations in order with no other transaction and only
 the two constructor events; wiring of both registry references; EIP-712 domains; staking ownership
 (launch owner, no pending owner, deployer and factory hold nothing, two-step transfer, renounce);
 ownerless registry and adapter; initial economics and their bounds; unconfigured behaviour and the
 bring-up; wrong chain (fixed ids and fuzz, for `run`, `preflight`, `verify`, `check`, and before
 argument errors); missing, zero and project-contract owner/treasury; constructor reverts for zero
-owner, zero treasury, a registry without code and wrong order; every `verify` failure; a
+owner and zero treasury; constructors that succeed before the registry exists, and the first use that
+reverts until it does; every `verify` failure; a
 launcher-shaped single-transaction factory launch and its all-or-nothing failure; the metadata
 trailer. Addresses in the tests are derived inside the test; tokens, resolver and identity registry
 are the repository's test doubles and are not part of the launch.

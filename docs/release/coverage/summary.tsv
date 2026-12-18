@@ -1,5 +1,5 @@
-src/AgentReputationAdapter.sol	73	73	24	24	14	14
+src/AgentReputationAdapter.sol	72	72	23	23	14	14
 src/ModelRegistry.sol	168	168	21	21	43	43
-src/SecurityStaking.sol	343	343	81	81	48	48
+src/SecurityStaking.sol	343	343	80	80	48	48
 src/interfaces/ModelHubSpec.sol	66	66	10	10	24	24
 src/staking/BountyPool.sol	18	18	6	6	4	4

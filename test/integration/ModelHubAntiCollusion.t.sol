@@ -217,8 +217,7 @@ contract ModelHubAntiCollusionTest is IntegrationBase {
         registry.pushCommitBySig(repoA, bytes32(0), "bafy-x", "", alice, deadline, sig2);
 
         // Signed under the SecurityStaking domain: identical struct, other name and contract.
-        bytes32 structHash =
-            ModelHubSpec.pushCommitStructHash(repoA, bytes32(0), "bafy-x", "", alice, 0, deadline, 1);
+        bytes32 structHash = ModelHubSpec.pushCommitStructHash(repoA, bytes32(0), "bafy-x", "", alice, 0, deadline, 1);
         bytes memory sigStaking = _sign(aliceKey, ModelHubSpec.typedDataHash(staking.DOMAIN_SEPARATOR(), structHash));
         vm.expectRevert(IModelRegistry.InvalidSignature.selector);
         registry.pushCommitBySig(repoA, bytes32(0), "bafy-x", "", alice, deadline, sigStaking);
@@ -247,7 +246,8 @@ contract ModelHubAntiCollusionTest is IntegrationBase {
         uint256 deadline = _now() + 1 hours;
 
         // Mallory signs and claims to be alice.
-        bytes memory forged = _sign(malloryKey, registry.hashPushCommit(repoA, bytes32(0), "bafy-x", "", alice, deadline));
+        bytes memory forged =
+            _sign(malloryKey, registry.hashPushCommit(repoA, bytes32(0), "bafy-x", "", alice, deadline));
         vm.expectRevert(IModelRegistry.InvalidSignature.selector);
         registry.pushCommitBySig(repoA, bytes32(0), "bafy-x", "", alice, deadline, forged);
         // Mallory signs as herself.

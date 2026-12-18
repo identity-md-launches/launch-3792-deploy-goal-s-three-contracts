@@ -184,9 +184,7 @@ contract SecurityStakingRemediationTest is StakingBase {
         // one signature is below the 2-of-3 threshold
         ISecurityStaking.VerdictSignature[] memory s4 = _awardSigs(id, challenger, 0, type(uint256).max);
         vm.expectRevert(abi.encodeWithSelector(ISecurityStaking.ThresholdNotMet.selector, 1, 2));
-        hub.resolveDisputeWithAward(
-            id, challenger, panelSigners, panelAgentIds, s4
-        );
+        hub.resolveDisputeWithAward(id, challenger, panelSigners, panelAgentIds, s4);
 
         // a duplicated seat
         ISecurityStaking.VerdictSignature[] memory dup = _awardSigs(id, challenger, 1, 1);
@@ -241,7 +239,15 @@ contract SecurityStakingRemediationTest is StakingBase {
         );
         bytes32 structHash = keccak256(
             abi.encode(
-                typeHash, id, p.commitHash, p.auditor, c.challenger, c.evidenceHash, p.challengeRound, challenger, p.panelHash
+                typeHash,
+                id,
+                p.commitHash,
+                p.auditor,
+                c.challenger,
+                c.evidenceHash,
+                p.challengeRound,
+                challenger,
+                p.panelHash
             )
         );
         bytes32 digest = keccak256(abi.encodePacked("\x19\x01", hub.DOMAIN_SEPARATOR(), structHash));
@@ -405,7 +411,8 @@ contract SecurityStakingRemediationTest is StakingBase {
 
     function test_SharedAbi_RemediationSelectorsAndTopics() public pure {
         assertEq(
-            ISecurityStaking.stakeWithTerms.selector, bytes4(keccak256("stakeWithTerms(bytes32,address,uint256,bytes32)"))
+            ISecurityStaking.stakeWithTerms.selector,
+            bytes4(keccak256("stakeWithTerms(bytes32,address,uint256,bytes32)"))
         );
         assertEq(ISecurityStaking.currentTermsHash.selector, bytes4(keccak256("currentTermsHash()")));
         assertEq(

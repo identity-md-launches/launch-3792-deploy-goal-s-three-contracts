@@ -39,16 +39,8 @@ contract SilentReputation {
         return identityRegistry;
     }
 
-    function giveFeedback(
-        uint256,
-        int128,
-        uint8,
-        string memory,
-        string memory,
-        string memory,
-        string memory,
-        bytes32
-    ) external {
+    function giveFeedback(uint256, int128, uint8, string memory, string memory, string memory, string memory, bytes32)
+        external {
         // intentionally does not record anything
     }
 
@@ -88,7 +80,8 @@ contract ReentrantReputation {
     ) external {
         _lastIndex += 1;
         // Reenter the adapter mid-flight; must revert with ReentrancyGuardReentrantCall.
-        IAgentReputationAdapter(target).attest(identityRegistry, agentId, bytes32(uint256(1)), bytes32(0), bytes32(0), "");
+        IAgentReputationAdapter(target)
+            .attest(identityRegistry, agentId, bytes32(uint256(1)), bytes32(0), bytes32(0), "");
     }
 
     function getLastIndex(uint256, address) external view returns (uint64) {
