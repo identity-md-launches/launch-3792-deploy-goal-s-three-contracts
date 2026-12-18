@@ -23,7 +23,7 @@ contract MockERC1271Wallet is IERC1271 {
         signer = newSigner;
     }
 
-    function isValidSignature(bytes32 hash, bytes calldata signature) external view returns (bytes4) {
+    function isValidSignature(bytes32 hash, bytes calldata signature) public view virtual returns (bytes4) {
         (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(hash, signature);
         if (err == ECDSA.RecoverError.NoError && recovered == signer && signer != address(0)) {
             return IERC1271.isValidSignature.selector;
