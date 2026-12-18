@@ -7,7 +7,9 @@ pragma solidity ^0.8.24;
 ///         dispute oracle upholds. Normative behaviour: docs/SPEC.md section 4.
 /// @dev Constructor: `constructor(address initialOwner, address initialTreasury, address modelRegistry_)`.
 ///      `initialOwner` and `initialTreasury` are launch-supplied and must be non-zero;
-///      `modelRegistry_` must have code. The contract is Ownable2Step (with renounceOwnership),
+///      `initialTreasury` must not be the contract itself. `modelRegistry_` is not checked by the
+///      constructor (in a launch it is deployed in the same transaction): its first use,
+///      `commitExists`, reverts while it has no code. The contract is Ownable2Step (with renounceOwnership),
 ///      ReentrancyGuard, uses SafeERC20 and has the EIP-712 domain name "SecurityStaking",
 ///      version "1". The owner has exactly four bounded setters and can never freeze, delist,
 ///      ban, pause, or move a user's funds.
@@ -33,7 +35,7 @@ interface ISecurityStaking {
         uint256 bond; // what a challenger must post, token units
         uint256 rewardDebt; // bounty accumulator checkpoint
         uint64 openedAt;
-        uint64 challengeDeadline; // moves later by the time spent in failed challenges
+        uint64 challengeDeadline; // moves later by the time spent in failed challenges, at least a day ahead after one
         uint32 challengeRound; // number of challenges committed so far
         PositionState state;
         uint16 bountyFeeBps;
@@ -186,6 +188,11 @@ interface ISecurityStaking {
     error NothingToWithdraw();
     /// @notice SS-01: `stakeWithTerms` found terms other than the ones the staker pinned.
     error TermsChanged(bytes32 expectedTermsHash, bytes32 actualTermsHash);
+    /// @notice `commitChallengeInRound` would open round `actualRound`, not the pinned one.
+    error ChallengeRoundChanged(uint32 expectedRound, uint32 actualRound);
+    /// @notice A treasury or named whistleblower may not be this contract: a credit to it could
+    ///         only be paid to itself, which would leave the tokens here with no owner.
+    error PayeeIsThisContract();
 
     // ------------------------------------------------------- auditors, sponsors
 
@@ -199,7 +206,10 @@ interface ISecurityStaking {
         external
         returns (uint256 positionId);
 
-    /// @notice Add `amount` of `token` to the bounty of `commitHash`. Not refundable.
+    /// @notice Add `amount` of `token` to the bounty of `commitHash`. Not refundable. While the
+    ///         pool has no live stake the bounty waits for its next staker, so the call then
+    ///         reverts like `stake` (`ResolverNotSet`, `ResolverInvalid`, `PanelSizeOutOfRange`,
+    ///         `PanelInvalid`, `ThresholdOutOfRange`) unless a stake could be opened.
     function fundBounty(bytes32 commitHash, address token, uint256 amount) external;
 
     /// @notice Auditor only, once the challenge window has closed with the position ACTIVE.
@@ -209,6 +219,12 @@ interface ISecurityStaking {
 
     /// @notice Post the bond and a commitment to evidence against an ACTIVE position.
     function commitChallenge(uint256 positionId, bytes32 commitment) external;
+
+    /// @notice `commitChallenge`, reverting with `ChallengeRoundChanged` before the bond is taken
+    ///         unless the challenge opens round `round`: `getPosition(positionId).challengeRound + 1`
+    ///         as read together with `computeCommitment`. A commitment only opens in the round it
+    ///         was computed for, so challengers SHOULD commit through this function.
+    function commitChallengeInRound(uint256 positionId, bytes32 commitment, uint32 round) external;
 
     /// @notice Challenger only. Open the commitment; the dispute then waits for the oracle.
     function revealChallenge(uint256 positionId, bytes32 evidenceHash, bytes32 salt, string calldata evidenceURI)
@@ -230,7 +246,7 @@ interface ISecurityStaking {
     ///         an upheld verdict whose 70% whistleblower share is credited to `whistleblower`,
     ///         the account the panel found to be the origin of the evidence, instead of to the
     ///         on-chain challenger. The challenger gets its bond back and nothing else (SS-04).
-    /// @dev `whistleblower` must be non-zero and neither the auditor nor a seat signer of the
+    /// @dev `whistleblower` must be non-zero, not this contract, and neither the auditor nor a seat signer of the
     ///      snapshotted panel. All seat rules of `resolveDispute` apply.
     function resolveDisputeWithAward(
         uint256 positionId,

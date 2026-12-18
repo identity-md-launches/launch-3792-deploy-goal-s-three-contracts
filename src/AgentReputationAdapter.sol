@@ -87,6 +87,7 @@ contract AgentReputationAdapter is IAgentReputationAdapter, ReentrancyGuard {
         if (
             input.agentId == input.subjectAgentId
                 || isAgentAuthority(input.identityRegistry, input.subjectAgentId, msg.sender)
+                || _sameOwner(input.identityRegistry, input.agentId, input.subjectAgentId)
         ) {
             revert SelfBenchmark(input.agentId, input.subjectAgentId);
         }
@@ -143,6 +144,14 @@ contract AgentReputationAdapter is IAgentReputationAdapter, ReentrancyGuard {
         );
         feedbackIndex = reputation.getLastIndex(input.subjectAgentId, address(this));
         if (feedbackIndex != before + 1) revert FeedbackNotRecorded();
+    }
+
+    /// @dev A delegate of one agent is not an authority of its owner's other agents, so the
+    ///      caller's authority over the subject alone would let an owner rate its own agent
+    ///      through an operator approved on the benchmarking agent only.
+    function _sameOwner(address identityRegistry, uint256 agentId, uint256 subjectAgentId) private view returns (bool) {
+        IERC721 identity = IERC721(identityRegistry);
+        return identity.ownerOf(agentId) == identity.ownerOf(subjectAgentId);
     }
 
     function _commitHashEndpoint(bytes32 commitHash) private pure returns (string memory) {

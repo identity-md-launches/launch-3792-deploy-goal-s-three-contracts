@@ -59,7 +59,7 @@ commit, built with `forge build --offline`:
 
 | Setting | Value | Where it comes from |
 |---|---|---|
-| Compiler | `0.8.28+commit.7893614a` | artifact `metadata.compiler.version` |
+| Compiler | `0.8.38+commit.1835d247` | artifact `metadata.compiler.version` |
 | Language / pragma | Solidity, `^0.8.24` | sources |
 | Optimizer | enabled, 200 runs | `foundry.toml` |
 | EVM version | `cancun` | `foundry.toml` |
@@ -71,7 +71,7 @@ commit, built with `forge build --offline`:
 
 **The compiler is not pinned.** `foundry.toml` has no `solc` key, so forge picks the newest
 installed compiler that satisfies `^0.8.24`; on the machine that produced the table that was
-0.8.28. A different machine can pick a different patch version and produce different bytecode.
+0.8.38. A different machine can pick a different patch version and produce different bytecode.
 `foundry.toml` is outside this target's scope and must not change, so the rule is: **read the
 compiler from the launch build's own artifacts and pass exactly that version to every later CLI
 command** (`--use` for build and script, `--compiler-version` for verification):
@@ -84,8 +84,8 @@ jq -r '.metadata.compiler.version, .metadata.settings.optimizer, .metadata.setti
 ```
 
 With `bytecode_hash = "none"` each contract ends in the 12-byte CBOR trailer
-`a1 64 736f6c63 43 <major minor patch> 000a`, the compiler version and no source hash; for 0.8.28
-that is `a164736f6c634300081c000a`. `test_build_bytecodeHasNoMetadataHash` checks the trailer on all
+`a1 64 736f6c63 43 <major minor patch> 000a`, the compiler version and no source hash; for 0.8.38
+that is `a164736f6c6343000826000a`. `test_build_bytecodeHasNoMetadataHash` checks the trailer on all
 three deployed contracts, so a build with a metadata hash fails the suite.
 
 Reference figures of this commit with the settings above (they change with any change to `src/**`
@@ -93,12 +93,12 @@ or to the compiler; recompute with `forge inspect <Contract> bytecode | cast kec
 
 | Contract | Creation code | keccak256(creation code, no arguments) | Runtime | Creation gas (local gas report) |
 |---|---|---|---|---|
-| `ModelRegistry` | 10,681 bytes | `0xa7c845545ca9c4a92c3ba76f7f207ffd834113279d1871054263b05ae1cfe0ce` | 10,176 bytes | 2,259,792 |
-| `SecurityStaking` | 21,468 bytes + 96 of arguments | `0xbb97b67b2cf2a0844c660a183e948ee223a88da1d73161807472d1d3d973d50a` | 20,491 bytes | 4,636,870 |
-| `AgentReputationAdapter` | 8,004 bytes + 32 of arguments | `0x5d45d93cb521d804b9360a46125853b489d94de90937f205b79d9c2dcfcfd057` | 7,823 bytes | 1,768,812 |
+| `ModelRegistry` | 10,693 bytes | `0x68c2d78ea24c7de3662218667e23ae126aa870062989c2892b8a6738d779253e` | 10,188 bytes | 2,262,393 |
+| `SecurityStaking` | 21,951 bytes + 96 of arguments | `0xa4846c10575161e4b9538a54ca7bdebfbe630fa73ff8c5bf8685509886952dfb` | 20,933 bytes | 4,733,139 |
+| `AgentReputationAdapter` | 8,289 bytes + 32 of arguments | `0xb7fdd13931bf7a7fefec78aac0efee26be096f067916107fc96a27cf35398817` | 8,108 bytes | 1,830,465 |
 
 All runtimes are under the 24,576-byte limit and all creation codes under 49,152 bytes. The three
-creations sum to 8,665,474 gas in the local report, before the launcher's own overhead; a launch
+creations sum to 8,825,997 gas in the local report, before the launcher's own overhead; a launch
 that records all three in one transaction must fit the chain's per-transaction gas cap.
 
 Deployed runtime code differs from the artifact's `deployedBytecode` only in immutables: the
@@ -217,7 +217,7 @@ forge verify-contract "$AGENT_REPUTATION_ADAPTER" src/AgentReputationAdapter.sol
 ```
 
 `$SOLC_VERSION` is the artifact's full version string (for this commit's build,
-`0.8.28+commit.7893614a`). Do not pass `--via-ir`. `bytecode_hash = "none"` is read from
+`0.8.38+commit.1835d247`). Do not pass `--via-ir`. `bytecode_hash = "none"` is read from
 `foundry.toml`. An explorer API key, if the verifier needs one, comes from the operator's
 environment and is never committed. `--verifier sourcify` is the keyless alternative.
 
@@ -241,10 +241,12 @@ slugs, commits, lineage, attestations and benchmarks are permissionless.
 that state (all tested in `test/deploy/Deploy.t.sol`):
 
 - `stake`, `stakeWithTerms` and `fundBounty` revert with `UnsupportedToken(token)` for every token;
-- with a stablecoin but no resolver, `stake` reverts with `ResolverNotSet()`;
+- with a stablecoin but no resolver, `stake`, `stakeWithTerms` and `fundBounty` revert with
+  `ResolverNotSet()`;
 - no position exists, so nothing else is reachable and no token can enter the contract;
 - the four owner setters work, and reject placeholders: a zero token (`ZeroAddress`), a resolver
-  without code (`ResolverInvalid`), a zero treasury (`ZeroAddress`).
+  without code (`ResolverInvalid`), a zero treasury (`ZeroAddress`), the staking contract itself as
+  treasury (`PayeeIsThisContract`) or as the resolver's fee recipient (`ResolverInvalid`).
 
 This repository supplies no stablecoin and no resolver address, and none is deployed by the launch.
 When the real addresses exist, the owner sends, on Sepolia:
@@ -252,7 +254,7 @@ When the real addresses exist, the owner sends, on Sepolia:
 1. `addSupportedStablecoin(token)` once per stablecoin. `decimals()` must be 6..18. **Append-only
    and permanent**: a token can never be removed (at most 32), so check the address before sending.
 2. `setDisputeResolver(resolver, threshold)`. The resolver must have code, name an identity
-   registry that has code and a non-zero fee recipient, and expose a valid panel of `M` seats,
+   registry that has code and a non-zero fee recipient that is not the staking contract, and expose a valid panel of `M` seats,
    `1 <= M <= 16`, no zero or repeated signer, no repeated agent id; `threshold` `N` must satisfy
    `N <= M` and `2N > M`.
 3. Optionally `tuneEconomicParams(minStake, challengePeriod, bountyFeeBps)` inside the bounds of

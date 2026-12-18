@@ -241,10 +241,12 @@ contract DeployTest is Test {
         script.run(nextStaking, treasury);
         vm.expectRevert(abi.encodeWithSelector(Deploy.ProjectContractAsRole.selector, "owner", nextRegistry));
         script.run(nextRegistry, treasury);
-        vm.expectRevert(abi.encodeWithSelector(Deploy.ProjectContractAsRole.selector, "treasury", nextStaking));
-        script.run(owner, nextStaking);
         vm.expectRevert(abi.encodeWithSelector(Deploy.ProjectContractAsRole.selector, "treasury", nextAdapter));
         script.run(owner, nextAdapter);
+        // The staking contract refuses itself as treasury in its own constructor, before the
+        // script's check is reached. Last here: a revert inside the broadcast leaves it open.
+        vm.expectRevert(ISecurityStaking.PayeeIsThisContract.selector);
+        script.run(owner, nextStaking);
     }
 
     // ------------------------------------------- invalid constructor inputs

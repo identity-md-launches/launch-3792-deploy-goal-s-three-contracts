@@ -1,6 +1,6 @@
 {
   "compiler": {
-    "version": "0.8.28+commit.7893614a"
+    "version": "0.8.38+commit.1835d247"
   },
   "language": "Solidity",
   "output": {
@@ -727,7 +727,7 @@
           "notice": "The ModelRegistry this adapter is bound to for its whole life."
         },
         "submitBenchmark((address,address,uint256,uint256,bytes32,int128,uint8,bytes32,string,string))": {
-          "notice": "Record a benchmark result of `commitHash` produced by agent `agentId` and forward it         as ERC-8004 feedback about `subjectAgentId` with a real `giveFeedback` call on         `reputationRegistry`. `msg.sender` must be an authority of `agentId` and must not be         an authority of `subjectAgentId`."
+          "notice": "Record a benchmark result of `commitHash` produced by agent `agentId` and forward it         as ERC-8004 feedback about `subjectAgentId` with a real `giveFeedback` call on         `reputationRegistry`. `msg.sender` must be an authority of `agentId` and must not be         an authority of `subjectAgentId`, and the two agents must not have the same owner."
         }
       },
       "version": 1
@@ -834,18 +834,18 @@
       "license": "MIT"
     },
     "src/AgentReputationAdapter.sol": {
-      "keccak256": "0xeffa65f8eb196515965c5cba0cdb3940d199f6097d96e33fdc81ac113db50f90",
+      "keccak256": "0x80bc25825af2d2f49470b5b57fcefbe1ffdf595dfec3f512ac8455e38b4ef8fa",
       "urls": [
-        "bzz-raw://9c357515c9dda7898414ad6de87b7c546e8b7589f526d01ef334be82199c0c09",
-        "dweb:/ipfs/QmS2Zz2tWoGnZELe439yQXHNoAgSxBVAbbo74YdEMWNNeU"
+        "bzz-raw://ef363440d3d8e930bdebb8528c73e83b330dd616c9164bd036db824bc1367bb0",
+        "dweb:/ipfs/QmTTfQCj4mar4YQNsEV2G8rrLagGGyGq1iAugv6NBsxfae"
       ],
       "license": "MIT"
     },
     "src/interfaces/IAgentReputationAdapter.sol": {
-      "keccak256": "0x86dacb5fe4f54846f7112d38e5dd230f591006e8da887ddd7bd01bcd1039239e",
+      "keccak256": "0xe060fced920976ba250b20e8dab7959ff15a282c529ec8dfa0efc40df55cdeb5",
       "urls": [
-        "bzz-raw://b63176b90760a3915b0017c91a3e01d1e70886f4e25d2bd1f9cf1d3b3ebbff66",
-        "dweb:/ipfs/Qmc7nJUL8skQv9WAkTN2Q2WdS6yu82wprJnxqZ6YLwJzWu"
+        "bzz-raw://59620e4e3fe5c118363a62c7595c184dba6f499b9145e899763b0e4fd55c703b",
+        "dweb:/ipfs/QmNaHSvmHFbbD6FpXgn46TUbTocm8Arw3s2ewbq3faXNFE"
       ],
       "license": "MIT"
     },
@@ -874,10 +874,10 @@
       "license": "MIT"
     },
     "src/interfaces/ModelHubSpec.sol": {
-      "keccak256": "0xd18dc94e6e37b72bbddff4b2dd84dd3c803f31a9157bda05b3947f086c10e73a",
+      "keccak256": "0xa9006557f43de42079f8f7f2cae14802d0f83374124bc29a37c271d7b288060d",
       "urls": [
-        "bzz-raw://4d16bda0a7797d2a5f12ff7d66121e44aa75ad3a12d323e50b88f7ac2925b959",
-        "dweb:/ipfs/QmeRxzY7P1MLtsJ6PkY92XdpfbbcHoZrBfF8dZF6GpZo81"
+        "bzz-raw://1543fa855ef9c8091ec38146ef66a556938364202f41a1364f94936e21791dfe",
+        "dweb:/ipfs/QmTYWnj1V518QEaR7Jkbe2y6MpvVQ8dfbNqFcb99GHKjBY"
       ],
       "license": "MIT"
     }

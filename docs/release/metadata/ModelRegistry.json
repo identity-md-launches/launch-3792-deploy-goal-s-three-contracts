@@ -1,6 +1,6 @@
 {
   "compiler": {
-    "version": "0.8.28+commit.7893614a"
+    "version": "0.8.38+commit.1835d247"
   },
   "language": "Solidity",
   "output": {
@@ -1502,10 +1502,10 @@
       "license": "MIT"
     },
     "src/interfaces/ModelHubSpec.sol": {
-      "keccak256": "0xd18dc94e6e37b72bbddff4b2dd84dd3c803f31a9157bda05b3947f086c10e73a",
+      "keccak256": "0xa9006557f43de42079f8f7f2cae14802d0f83374124bc29a37c271d7b288060d",
       "urls": [
-        "bzz-raw://4d16bda0a7797d2a5f12ff7d66121e44aa75ad3a12d323e50b88f7ac2925b959",
-        "dweb:/ipfs/QmeRxzY7P1MLtsJ6PkY92XdpfbbcHoZrBfF8dZF6GpZo81"
+        "bzz-raw://1543fa855ef9c8091ec38146ef66a556938364202f41a1364f94936e21791dfe",
+        "dweb:/ipfs/QmTYWnj1V518QEaR7Jkbe2y6MpvVQ8dfbNqFcb99GHKjBY"
       ],
       "license": "MIT"
     }

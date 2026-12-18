@@ -111,6 +111,8 @@ measure() {
     forge inspect $FB "src/$c.sol:$c" bytecode > "$W/bytecode/$c.init" 2>"$W/inspect.err" || die "forge inspect bytecode failed for $c"
     # shellcheck disable=SC2086
     forge inspect $FB "src/$c.sol:$c" deployedBytecode > "$W/bytecode/$c.runtime" 2>"$W/inspect.err" || die "forge inspect deployedBytecode failed for $c"
+    # shellcheck disable=SC2086
+    forge inspect $FB "src/$c.sol:$c" methodIdentifiers --json > "$W/abi/$c.methods" 2>"$W/inspect.err" || die "forge inspect methodIdentifiers failed for $c"
     [ -s "$W/abi/$c.json" ] && grep -q '"type"' "$W/abi/$c.json" || die "empty ABI for $c"
     for k in init runtime; do
       hex=$(tr -d ' \r\n' < "$W/bytecode/$c.$k")
@@ -190,12 +192,36 @@ parse_tests() {
 }
 
 parse_gas() {
-  # The forge gas tables of the configured contracts, verbatim.
+  # The forge gas tables of the configured contracts.
   awk '
     /^\| src\/[^ ]*:[A-Za-z0-9_]+ Contract +\|/ { print prev; on = 1 }
     on { print; if ($0 !~ /^[|+]/) { on = 0; print "" } }
     { prev = $0 }
-  ' "$W/test.log" > "$W/gas/gas-report.txt"
+  ' "$W/test.log" > "$W/gas/gas-report.forge.txt"
+  # forge names a call by its selector, whatever the callee: the tests that prove a contract has no
+  # owner, pause or setter call `owner()`, `pause()`, `setTreasury(address)` on it and expect the
+  # revert, and forge lists those reverted calls as rows of that contract. A gas report of functions
+  # the contract does not have misleads, so only rows of the contract's own ABI are kept (and the
+  # rule under a dropped row with it).
+  awk -F'|' -v dir="$W/abi" '
+    function trim(s) { gsub(/^ +| +$/, "", s); return s }
+    function load(c,   f, line) {
+      f = dir "/" c ".methods"
+      while ((getline line < f) > 0) if (match(line, /"[A-Za-z0-9_]+\(/)) known[c, substr(line, RSTART + 1, RLENGTH - 2)] = 1
+      close(f)
+    }
+    function flush() { if (held != "") { print held; held = "" } }
+    /^\| src\/[^ ]*:[A-Za-z0-9_]+ Contract +\|/ {
+      flush(); c = trim($2); sub(/^.*:/, "", c); sub(/ Contract$/, "", c)
+      if (!(c in loaded)) { load(c); loaded[c] = 1 }
+      fn = 0; print; next
+    }
+    /^\| Function Name/ { flush(); fn = 1; print; next }
+    fn && /^\|-/ { flush(); held = $0; next }
+    fn && /^\| [^ ]/ { if ((c, trim($2)) in known) { flush(); print } else held = ""; next }
+    { flush(); if ($0 !~ /^[|+]/) fn = 0; print }
+    END { flush() }
+  ' "$W/gas/gas-report.forge.txt" > "$W/gas/gas-report.txt"
   gas_projection "$W/gas/gas-report.txt" > "$W/gas/deterministic.tsv"
   gas_costs "$W/gas/gas-report.txt" > "$W/gas/deployment-gas.tsv"
   awk -F'|' '
@@ -605,7 +631,11 @@ compiler output. The EIP-170 limit is $EIP170_RUNTIME_LIMIT bytes.
 
 ## Deployment and per-function gas
 
-The tables below are forge's output, verbatim. Deployment size and the set of functions are
+The tables below are forge's output with one kind of row left out: calls of a selector the
+contract does not have. The tests that prove \`ModelRegistry\` and \`AgentReputationAdapter\` have
+no owner, pause or setter call \`owner()\`, \`pause()\`, \`setTreasury(address)\` and the like on
+them and expect the revert; forge lists such reverted calls by name under the contract called.
+Every row below is a function of the contract's ABI (\`abi/*.json\`). Deployment size and the set of functions are
 reproducible and are compared exactly by the check. Deployment cost depends on the constructor
 arguments the tests use and moves by a few gas between runs; the check accepts it within 0.1%.
 Min, avg, median, max and the call counts include the invariant campaigns, whose call sequences

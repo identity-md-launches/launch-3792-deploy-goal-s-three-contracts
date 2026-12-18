@@ -1,6 +1,6 @@
 test/Layout.t.sol:LayoutTest	ok	5	0	0
 test/adapter/AgentReputationAdapter.t.sol:AgentReputationAdapterTest	ok	45	0	0
-test/adapter/AgentReputationAdapterSecurity.t.sol:AgentReputationAdapterSecurityTest	ok	9	0	0
+test/adapter/AgentReputationAdapterSecurity.t.sol:AgentReputationAdapterSecurityTest	ok	10	0	0
 test/deploy/Deploy.t.sol:DeployTest	ok	46	0	0
 test/integration/ModelHubAntiCollusion.t.sol:ModelHubAntiCollusionTest	ok	28	0	0
 test/integration/ModelHubEconomics.t.sol:ModelHubEconomicsTest	ok	18	0	0
@@ -21,3 +21,4 @@ test/staking/SecurityStakingAudit.t.sol:SecurityStakingAuditTest	ok	25	0	0
 test/staking/SecurityStakingFuzz.t.sol:SecurityStakingFuzzTest	ok	7	0	0
 test/staking/SecurityStakingInvariant.t.sol:SecurityStakingInvariantTest	ok	2	0	0
 test/staking/SecurityStakingRemediation.t.sol:SecurityStakingRemediationTest	ok	17	0	0
+test/staking/SecurityStakingReview.t.sol:SecurityStakingReviewTest	ok	14	0	0

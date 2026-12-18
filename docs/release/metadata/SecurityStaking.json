@@ -1,6 +1,6 @@
 {
   "compiler": {
-    "version": "0.8.28+commit.7893614a"
+    "version": "0.8.38+commit.1835d247"
   },
   "language": "Solidity",
   "output": {
@@ -41,6 +41,22 @@
         ],
         "type": "error",
         "name": "ChallengePeriodOutOfRange"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "uint32",
+            "name": "expectedRound",
+            "type": "uint32"
+          },
+          {
+            "internalType": "uint32",
+            "name": "actualRound",
+            "type": "uint32"
+          }
+        ],
+        "type": "error",
+        "name": "ChallengeRoundChanged"
       },
       {
         "inputs": [
@@ -251,6 +267,11 @@
         ],
         "type": "error",
         "name": "PanelSizeOutOfRange"
+      },
+      {
+        "inputs": [],
+        "type": "error",
+        "name": "PayeeIsThisContract"
       },
       {
         "inputs": [
@@ -1253,6 +1274,28 @@
             "type": "uint256"
           },
           {
+            "internalType": "bytes32",
+            "name": "commitment",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "uint32",
+            "name": "round",
+            "type": "uint32"
+          }
+        ],
+        "stateMutability": "nonpayable",
+        "type": "function",
+        "name": "commitChallengeInRound"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "uint256",
+            "name": "positionId",
+            "type": "uint256"
+          },
+          {
             "internalType": "address",
             "name": "challenger",
             "type": "address"
@@ -2177,6 +2220,9 @@
         "claimPriority(uint256,bytes32)": {
           "details": "SS-04. An event only: it gives a front-run whistleblower an on-chain timestamp for a      hidden evidence commitment. It cannot block, delay or alter the live challenge."
         },
+        "commitChallengeInRound(uint256,bytes32,uint32)": {
+          "details": "Additive; `commitChallenge` is unchanged. A commitment is bound to the round it opens,      so one computed before another challenge came and went can never be revealed: this      entry point refuses it before the bond is taken."
+        },
         "eip712Domain()": {
           "details": "returns the fields and values that describe the domain separator used by this contract for EIP-712 signature."
         },
@@ -2222,6 +2268,9 @@
         "commitChallenge(uint256,bytes32)": {
           "notice": "Post the bond and a commitment to evidence against an ACTIVE position."
         },
+        "commitChallengeInRound(uint256,bytes32,uint32)": {
+          "notice": "`commitChallenge`, reverting with `ChallengeRoundChanged` before the bond is taken         unless the challenge opens round `round`: `getPosition(positionId).challengeRound + 1`         as read together with `computeCommitment`. A commitment only opens in the round it         was computed for, so challengers SHOULD commit through this function."
+        },
         "computeCommitment(uint256,address,bytes32,bytes32)": {
           "notice": "The commitment `challenger` must post to later reveal `evidenceHash` with `salt`         in the position's next challenge round."
         },
@@ -2235,7 +2284,7 @@
           "notice": "Anyone, after the reveal window closed without a reveal."
         },
         "fundBounty(bytes32,address,uint256)": {
-          "notice": "Add `amount` of `token` to the bounty of `commitHash`. Not refundable."
+          "notice": "Add `amount` of `token` to the bounty of `commitHash`. Not refundable. While the         pool has no live stake the bounty waits for its next staker, so the call then         reverts like `stake` (`ResolverNotSet`, `ResolverInvalid`, `PanelSizeOutOfRange`,         `PanelInvalid`, `ThresholdOutOfRange`) unless a stake could be opened."
         },
         "hashAward(uint256,address)": {
           "notice": "The EIP-712 `DisputeAward` digest a panel member signs to uphold the position's         current dispute and name `whistleblower` as the receiver of the 70% share."
@@ -2528,10 +2577,10 @@
       "license": "MIT"
     },
     "src/SecurityStaking.sol": {
-      "keccak256": "0xee371c8d51c90f311829bf077d3cdc65f9123ea8130dfb0ce4df0748b89a309f",
+      "keccak256": "0x6ca41dfecbae056ad2b0ea6bf8d2b2894d037c3aeafaf825866cd91d80dd892d",
       "urls": [
-        "bzz-raw://2e17573748df4ed9c38531abea0b36bfff9def5fb6fd9abf693daac728220468",
-        "dweb:/ipfs/QmZWNTYwVJimZWdMZa8kXs5eKetkL3W9Vg5AaVmBqREnxw"
+        "bzz-raw://63d26bdb2bf79d613f810a756efc92dd18fcba7a6b144bcf28b2835ae855253c",
+        "dweb:/ipfs/QmR7K4tZJA4GZVukg85MBVxd4ndh2Vt2PcyMNd35PeBLt6"
       ],
       "license": "MIT"
     },
@@ -2560,18 +2609,18 @@
       "license": "MIT"
     },
     "src/interfaces/ISecurityStaking.sol": {
-      "keccak256": "0xfccbdb5934d5da3bcae4f395fa7dd27282d864cb5790912889f49ada91445971",
+      "keccak256": "0xd1a7a77092687532df1d750db6352fa8708406c942bd85d00336e82930578cf0",
       "urls": [
-        "bzz-raw://12ad627ae58febd609ce2bae3ef35da5f937a901786fa24bbac210d167d49cdb",
-        "dweb:/ipfs/QmcJrMadfjNUnxnyT9D5GqmuLw8ZvGzeqBfopFsfiejV2g"
+        "bzz-raw://5d160f62ea293785baef0a7e7cf0b0c52a62db9903594df05700877be4068508",
+        "dweb:/ipfs/QmTaYgfmcosqxLk3hTJwcbnQFHPY3LCsZEcaSsUKWCsULP"
       ],
       "license": "MIT"
     },
     "src/interfaces/ModelHubSpec.sol": {
-      "keccak256": "0xd18dc94e6e37b72bbddff4b2dd84dd3c803f31a9157bda05b3947f086c10e73a",
+      "keccak256": "0xa9006557f43de42079f8f7f2cae14802d0f83374124bc29a37c271d7b288060d",
       "urls": [
-        "bzz-raw://4d16bda0a7797d2a5f12ff7d66121e44aa75ad3a12d323e50b88f7ac2925b959",
-        "dweb:/ipfs/QmeRxzY7P1MLtsJ6PkY92XdpfbbcHoZrBfF8dZF6GpZo81"
+        "bzz-raw://1543fa855ef9c8091ec38146ef66a556938364202f41a1364f94936e21791dfe",
+        "dweb:/ipfs/QmTYWnj1V518QEaR7Jkbe2y6MpvVQ8dfbNqFcb99GHKjBY"
       ],
       "license": "MIT"
     },

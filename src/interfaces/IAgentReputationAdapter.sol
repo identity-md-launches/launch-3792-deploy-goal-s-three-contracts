@@ -103,7 +103,7 @@ interface IAgentReputationAdapter {
     /// @notice Record a benchmark result of `commitHash` produced by agent `agentId` and forward it
     ///         as ERC-8004 feedback about `subjectAgentId` with a real `giveFeedback` call on
     ///         `reputationRegistry`. `msg.sender` must be an authority of `agentId` and must not be
-    ///         an authority of `subjectAgentId`.
+    ///         an authority of `subjectAgentId`, and the two agents must not have the same owner.
     function submitBenchmark(BenchmarkInput calldata input) external returns (uint256 benchmarkId, uint64 feedbackIndex);
 
     /// @notice The ModelRegistry this adapter is bound to for its whole life.

@@ -975,7 +975,10 @@ contract ModelHubAntiCollusionTest is IntegrationBase {
         assertEq(staking.claimable(treasury, address(usdc)), 100e6, "copier's bond forfeited");
         assertEq(staking.claimable(copier, address(usdc)), 0);
         uint64 deadline1 = staking.getPosition(id).challengeDeadline;
-        assertEq(deadline1, deadline0 + 1 days + 1, "the blocked time is given back");
+        // The slot was taken one hour before the window closed: the hour that was left is less than
+        // the minimum a reopened window has, so the window is a full day from now.
+        assertEq(uint256(deadline1), _now() + 1 days, "a reopened window is at least a day");
+        assertGt(deadline1, deadline0 + 1 days + 1, "more than the blocked time is given back");
         assertLt(_now(), deadline1);
         vm.expectRevert(abi.encodeWithSelector(ISecurityStaking.ChallengeWindowOpen.selector, deadline1));
         vm.prank(auditor);

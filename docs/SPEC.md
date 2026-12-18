@@ -210,7 +210,8 @@ URI (`ipfs://`, `ar://`, `https://`) of at most 256 bytes and may be empty.
 `constructor(address initialOwner, address initialTreasury, address modelRegistry_)`.
 `initialOwner` and `initialTreasury` are **launch-supplied inputs**: this specification names no
 address for them, and a zero value reverts (`OwnableInvalidOwner` from OpenZeppelin for the owner,
-`ZeroAddress` for the treasury). `modelRegistry_` is the deployed `ModelRegistry`, immutable,
+`ZeroAddress` for the treasury), and so does the contract's own address as treasury
+(`PayeeIsThisContract`). `modelRegistry_` is the deployed `ModelRegistry`, immutable,
 not checked by the constructor, which the launch
 runs before the registry exists; `stake`, `stakeWithTerms` and `fundBounty` call it before any token
 moves and revert while it has no code (`ModelRegistryInvalid` stays in the ABI and is not raised).
@@ -225,28 +226,33 @@ Base contracts: `Ownable2Step` (with the standard
 | `minStake` | `100e6` (100 whole coins, six-decimal units) | `10e6 ..= 1_000_000e6`, `tuneEconomicParams` |
 | `challengePeriod` | `7 days` | `1 days ..= 14 days`, `tuneEconomicParams` |
 | `bountyFeeBps` | `500` (5%) | `0 ..= 1500`, `tuneEconomicParams` |
-| treasury | `initialTreasury` | non-zero, `setTreasury` |
+| treasury | `initialTreasury` | non-zero and not the staking contract, `setTreasury` |
 | dispute resolver, threshold | unset, 0 | `setDisputeResolver` |
 | supported stablecoins | none | append-only, at most 32, `addSupportedStablecoin` |
 
 Fixed constants: slash split 7000 / 2000 / 1000 bps; challenge bond 1000 bps of the challenged
 stake; rejected bond 1000 bps to the dispute fee, rest to the treasury; `REVEAL_WINDOW = 1 days`;
+`MIN_REOPENED_WINDOW = 1 days` (4.5);
 `ORACLE_TIMEOUT = 14 days`; `MAX_PANEL_SIZE = 16`; evidence URI at most 256 bytes.
 
 No stablecoin or resolver address is part of this specification: the owner supplies them after
-deployment through the setters. Until both exist, `stake` reverts and nothing else is reachable.
+deployment through the setters. Until both exist, `stake` and `fundBounty` revert, nothing else is
+reachable and no token can enter the contract.
 
 ### 4.2 Owner operations
 
 The owner can do these four things and nothing else. None of them touches an existing position,
 because every position snapshots its terms (4.4).
 
-- `setTreasury(newTreasury)`: `ZeroAddress`. Emits `TreasurySet`.
+- `setTreasury(newTreasury)`: `ZeroAddress`; `PayeeIsThisContract` for the staking contract's own
+  address (a credit to it could only be paid to itself, which would leave the tokens in the contract
+  with no owner). Emits `TreasurySet`.
 - `addSupportedStablecoin(token)`: `ZeroAddress`; `TokenAlreadySupported`; `TooManyStablecoins` at
   32; reads `IERC20Metadata(token).decimals()` once and stores it, `TokenDecimalsOutOfRange` unless
   it is 6..18. Emits `StablecoinAdded`. A token is never removed.
 - `setDisputeResolver(resolver, threshold)`: `ResolverInvalid` when `resolver` has no code, or its
-  `identityRegistry()` has no code, or its `feeRecipient()` is zero; `PanelSizeOutOfRange(M)` unless
+  `identityRegistry()` has no code, or its `feeRecipient()` is zero or the staking contract itself;
+  `PanelSizeOutOfRange(M)` unless
   `1 <= M <= 16`; `PanelInvalid` unless `ModelHubSpec.isValidPanel`; `ThresholdOutOfRange(N, M)`
   unless `N <= M` and `2N > M`. Emits `DisputeResolverSet`.
 - `tuneEconomicParams(minStake, challengePeriod, bountyFeeBps)`: `MinStakeOutOfRange`,
@@ -351,6 +357,13 @@ where `challengeRound` is the round the commitment opens (the value after the in
 round means a commitment copied from the mempool is worthless to the copier, and the evidence stays
 hidden until the bond is locked.
 
+`commitChallengeInRound(positionId, commitment, round)` is `commitChallenge` plus one check:
+`ChallengeRoundChanged(round, actualRound)` unless the challenge opens round `round`, before the
+bond is pulled. The value to pass is `getPosition(positionId).challengeRound + 1`, read together with
+`computeCommitment`. A commitment computed before another challenge came and went belongs to a round
+that is over: plain `commitChallenge` cannot know that, accepts it, and the bond is then lost because
+nothing can be revealed against it (section 9). Challengers SHOULD use `commitChallengeInRound`.
+
 `revealChallenge(positionId, evidenceHash, salt, evidenceURI)`: `WrongState` unless
 `CHALLENGE_COMMITTED`; `NotChallenger`; `RevealTooEarly` when `now == committedAt`;
 `RevealWindowClosed` when `now > revealDeadline`; `EmptyEvidence` for a zero hash;
@@ -361,8 +374,12 @@ hidden until the bond is locked.
 `RevealWindowOpen` while `now <= revealDeadline`. The whole bond is credited to the treasury, the
 challenge is cleared, the state returns to `ACTIVE` and
 `challengeDeadline += now - committedAt`: the challenge window's clock is paused while a challenge
-is live, so occupying the single slot costs a bond and buys no time. The exception is the snapshotted
-treasury, which receives the bond it forfeits (section 9). Emits `ChallengeExpired`.
+is live, so occupying the single slot costs a bond and buys no time. If that leaves less than
+`MIN_REOPENED_WINDOW` (1 day, the shortest challenge period the owner can set),
+`challengeDeadline = now + MIN_REOPENED_WINDOW` instead: a challenge committed in the last moment of
+the window would otherwise hand back that moment only, and whoever it kept out of the single slot
+could not challenge at all. The exception to the cost is the snapshotted treasury, which receives the
+bond it forfeits (section 9). Emits `ChallengeExpired`.
 
 ### 4.6 Dispute oracle (imd.fun / ERC-8004 panel, N of M)
 
@@ -416,7 +433,8 @@ bounty goes back to the commit's bounty pool (4.7). Emits `Slashed`.
 **Rejected**: the bond is forfeited, `B * 1000 / 10000` to the dispute fee recipient and the rest
 to the treasury (`rejectedBondSplit`); none of it goes to the auditor, so an auditor cannot clear
 itself for free with a friendly challenger. The challenge is cleared, the state returns to
-`ACTIVE`, `challengeDeadline += now - committedAt`. Emits `ChallengeRejected`.
+`ACTIVE`, `challengeDeadline += now - committedAt`, raised to `now + MIN_REOPENED_WINDOW` when it
+is earlier (4.5). Emits `ChallengeRejected`.
 
 **Upheld with a named whistleblower** (audit SS-04). One challenge is live per position, so an
 auditor can put a challenge of its own in front of a whistleblower's. To keep that from paying,
@@ -429,7 +447,7 @@ DisputeAward(uint256 positionId,bytes32 commitHash,address auditor,address chall
 under the same domain (`hashAward(positionId, whistleblower)`).
 `resolveDisputeWithAward(positionId, whistleblower, panelSigners, panelAgentIds, signatures)`,
 anyone: `WrongState` unless `DISPUTED`; `OracleDeadlinePassed`; `ZeroAddress` for a zero
-`whistleblower`; `ConflictedSigner(whistleblower)` when it is the auditor or the signer of any seat
+`whistleblower`; `PayeeIsThisContract` when it is the staking contract; `ConflictedSigner(whistleblower)` when it is the auditor or the signer of any seat
 of the snapshotted panel; `PanelMismatch`; then steps 1 to 4 and the threshold exactly as
 `resolveDispute`, over the award digest. The outcome is the upheld table above with one change:
 the `S * 7000 / 10000` share is credited to `whistleblower` and the challenger receives its bond
@@ -453,7 +471,12 @@ that did not answer. Emits `OracleTimedOut`.
 ### 4.7 Bounties
 
 `fundBounty(commitHash, token, amount)`, anyone: `UnsupportedToken`; `ZeroAmount`;
-`CommitNotFound`; the transfer check. Bounties are not refundable. Emits `BountyFunded`.
+`CommitNotFound`; while the pool's `totalStaked` is 0, `ResolverNotSet` and the resolver errors of
+`stake` (4.4); the transfer check. Bounties are not refundable. Emits `BountyFunded`.
+
+A bounty funded while nobody is staked waits in `unallocated` for the pool's next staker and has no
+other way out, so it is taken only while a stake could be opened. A bounty for a pool with live
+stake is owed to those positions at once and is accepted whatever became of the resolver.
 
 There is one pool per `(commitHash, token)` with `totalStaked`, an accumulator `acc` scaled by
 `1e18` and `unallocated`:
@@ -526,7 +549,9 @@ Checks: `RegistryNotContract` for each registry; `CommitNotFound`; `InvalidTag` 
 `benchmarkTag` is 1..64 bytes; `InvalidURI` above 256 bytes; `InvalidValueDecimals` above 18;
 `NamespaceMismatch` unless `IERC8004Reputation(reputationRegistry).getIdentityRegistry()` equals
 `identityRegistry`; `NotAgentAuthority` for `agentId`; `SelfBenchmark(agentId, subjectAgentId)`
-when the two ids are equal or `msg.sender` is also an authority of `subjectAgentId`.
+when the two ids are equal, `msg.sender` is also an authority of `subjectAgentId`, or both agents
+have the same `ownerOf` (an operator approved on one agent is no authority of its owner's other
+agents, so the caller's authority alone would let an owner rate its own agent through it).
 
 Then the adapter performs the feedback as a genuine external call, not a local event:
 
@@ -625,6 +650,19 @@ registry's EIP-712 type; the protocol never calls `setAgentWallet`, only `getAge
   subject's approvals. `attest` is not affected
   (`test_Residual_SubjectOwnerApprovingTheAdapterBlocksBenchmarks`,
   `test_Residual_SubjectOwnerApprovingAnAttesterBlocksThatAttesterOnly`).
+- **Self-rating by one person with two owner addresses.** `SelfBenchmark` compares the caller's
+  authority and the two `ownerOf` values. Agents registered from two addresses of one person pass
+  it; nothing on-chain can tell them apart.
+- **Parked bounty.** `fundBounty` takes a bounty for a pool with no live stake only while a stake
+  can be opened. It cannot know the future: if every staker of the pool later leaves, or the resolver
+  becomes unusable after the funding, and no stake is ever opened on that commit and token again,
+  the parked amount stays in the contract. There is no refund and no sweep, as specified.
+- **Stale commitment through `commitChallenge`.** The unpinned call accepts a commitment computed
+  for a round that is over; it can never be revealed and its bond is forfeited
+  (`test_Residual_UnpinnedCommitChallengeAcceptsAStaleCommitment`). Use `commitChallengeInRound`.
+- **Last-moment challenges.** After a challenge that ended without a slash the window is open for at
+  least a day. Whoever wants to keep others out of the single slot has to commit again, and pays a
+  bond for each round; a whistleblower has a day, each time, to get its own commitment in first.
 - **Bounty timing.** A bounty is shared by the stake present when it is funded; a late staker does
   not share earlier funding, and a staker present at funding still serves the full challenge period.
 - **Content.** Slugs can be squatted; manifests and evidence are off-chain and unverified; the

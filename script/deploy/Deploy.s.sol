@@ -238,7 +238,8 @@ contract Deploy is Script {
 
     // ------------------------------------------------------------- deployment
 
-    /// @dev Order matters: both later constructors require the registry to have code.
+    /// @dev The registry goes first because the other two take its address. Neither constructor
+    ///      checks that address for code; a registry without code fails at its first use.
     function _deploy(address owner, address treasury) private returns (Deployment memory d) {
         d.registry = new ModelRegistry();
         d.staking = new SecurityStaking(owner, treasury, address(d.registry));

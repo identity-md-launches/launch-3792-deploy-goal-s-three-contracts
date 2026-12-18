@@ -1008,6 +1008,8 @@ contract HubStakingHandler is HubHandlerBase {
 
     function _reopen(GPos storage p) private {
         p.deadline += uint64(block.timestamp) - p.committedAt;
+        uint64 earliest = uint64(block.timestamp + 1 days); // ModelHubSpec.MIN_REOPENED_WINDOW
+        if (p.deadline < earliest) p.deadline = earliest;
         p.state = ACTIVE;
     }
 

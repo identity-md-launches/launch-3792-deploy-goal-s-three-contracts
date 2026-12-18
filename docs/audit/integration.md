@@ -154,7 +154,8 @@ who controls a seat wallet, and the threshold is a strict majority.
 `renounceOwnership` is unconditional, as specified. If it is called before `setDisputeResolver`,
 `stake` reverts with `ResolverNotSet` for ever. Reproduction:
 `test_Residual_renouncingBeforeConfigurationBricksOnlyNewStakes`. No funds can be affected (nothing
-can be staked) and the registry and adapter keep working. For target `deployment`: add stablecoins
+can be staked, and since the launch review `fundBounty` reverts with `ResolverNotSet` too: before
+that fix a bounty funded in this state was locked for good) and the registry and adapter keep working. For target `deployment`: add stablecoins
 and set the resolver before any renunciation, and note that after renunciation the resolver contract
 is the only moving part (`test_Snapshot_resolverMutatingInPlace...` shows open positions are safe
 from it, and that an unusable resolver stops new stakes with an explicit error).
@@ -165,6 +166,10 @@ A position holds one challenge slot. An accomplice of the auditor can occupy it 
 commitment. `test_FrontRun_copiedCommitmentIsWorthlessAndCostsTheBond` shows the cost and the limit:
 each day of blocking costs 10% of the stake to the treasury, the blocked time is added back to the
 window, and the auditor cannot release while blocked, so the whistleblower is delayed, not excluded.
+The launch review showed that this did not hold for a slot taken in the last moment of the window:
+only that moment was added back, and the whistleblower was excluded. The reopened window is now at
+least one day (`MIN_REOPENED_WINDOW`, SPEC 4.5;
+`test_Reopen_UnrevealedLastSecondChallengeDoesNotShutTheWhistleblowerOut`).
 
 ## Checks
 

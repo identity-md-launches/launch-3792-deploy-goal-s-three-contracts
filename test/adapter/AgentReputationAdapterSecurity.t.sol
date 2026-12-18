@@ -159,6 +159,41 @@ contract AgentReputationAdapterSecurityTest is Test {
         assertEq(adapter.benchmarkCount(), 1);
     }
 
+    /// @dev An operator approved on one agent is no authority of its owner's other agents, so the
+    ///      caller's authority over the subject does not see it. The two agents' owners are
+    ///      compared as well: an owner cannot rate its own agent through such an operator.
+    function test_SelfBenchmark_OperatorOfOneAgentCannotRateItsOwnersOtherAgent() public {
+        address operator = makeAddr("operator of the benchmarking agent only");
+        vm.startPrank(owner);
+        uint256 second = identity.register("ipfs://second agent of the same owner");
+        identity.approve(operator, agentId);
+        vm.stopPrank();
+        assertTrue(adapter.isAgentAuthority(address(identity), agentId, operator));
+        assertFalse(adapter.isAgentAuthority(address(identity), second, operator));
+
+        IAgentReputationAdapter.BenchmarkInput memory own = _input(agentId, second);
+        vm.expectRevert(abi.encodeWithSelector(IAgentReputationAdapter.SelfBenchmark.selector, agentId, second));
+        vm.prank(owner);
+        adapter.submitBenchmark(own);
+        vm.expectRevert(abi.encodeWithSelector(IAgentReputationAdapter.SelfBenchmark.selector, agentId, second));
+        vm.prank(operator);
+        adapter.submitBenchmark(own);
+        assertEq(adapter.benchmarkCount(), 0);
+        assertEq(reputation.getLastIndex(second, address(adapter)), 0);
+
+        // The same operator still benchmarks an agent of another owner, in either direction of ids.
+        vm.prank(operator);
+        adapter.submitBenchmark(_input(agentId, subjectAgentId));
+        assertEq(adapter.benchmarkCount(), 1);
+
+        // Once the second agent has another owner it is no longer the same controller.
+        vm.prank(owner);
+        identity.transferFrom(owner, makeAddr("buyer"), second);
+        vm.prank(operator);
+        adapter.submitBenchmark(own);
+        assertEq(adapter.benchmarkCount(), 2);
+    }
+
     /// @dev Accepted limit, same references. An approval the attester never asked for makes it an
     ///      authority of the subject, so the subject's owner can refuse one chosen attester; others
     ///      are not affected and the refusal ends with the approval.

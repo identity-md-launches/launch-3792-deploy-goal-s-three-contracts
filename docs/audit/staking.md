@@ -259,3 +259,15 @@ sections 4.2 and 9: the treasury a position snapshotted can keep that position o
 because the bonds it forfeits are credited to itself
 (`test_Residual_SnapshottedTreasuryCanHoldAPositionOpenForGasOnly`). The constructor no longer
 requires the registry to have code; the first use does. See ADAPTATION.md at the repository root.
+
+## Launch review
+
+An independent review of the launch adaptation reported four findings in this contract. All four
+reproduced and were fixed; tests are in `test/staking/SecurityStakingReview.t.sol`.
+
+| Finding | Fix |
+|---|---|
+| `fundBounty` took tokens while no stake could open; after `renounceOwnership` they were locked | With no live stake in the pool, `fundBounty` makes the resolver checks of `stake` and reverts with the same errors (SPEC 4.7) |
+| A challenge committed in the last moment of the window and never revealed handed back that moment only: a guilty auditor escaped the slash for one bond and a whistleblower was shut out | A reopened window is at least `MIN_REOPENED_WINDOW` = 1 day (SPEC 4.5), after an expiry and after a rejection |
+| `commitChallenge` accepted a commitment computed for an earlier round and the bond was lost | Additive `commitChallengeInRound(positionId, commitment, round)` and `error ChallengeRoundChanged`; `commitChallenge` is unchanged (SPEC 4.5, section 9) |
+| The staking contract could be its own treasury, fee recipient or named whistleblower; `withdrawFor` then burned the credit and left the tokens unowned | `PayeeIsThisContract` in the constructor, `setTreasury` and `resolveDisputeWithAward`; `ResolverInvalid` for such a fee recipient |

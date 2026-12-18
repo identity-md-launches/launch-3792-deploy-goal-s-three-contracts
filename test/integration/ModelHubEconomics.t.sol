@@ -711,6 +711,9 @@ contract ModelHubEconomicsTest is IntegrationBase {
         usdc.approve(address(fresh), 100e6);
         vm.expectRevert(ISecurityStaking.ResolverNotSet.selector);
         fresh.stake(headCommit, address(usdc), 100e6);
+        // A bounty would wait for a staker that can never come, so it is refused as well.
+        vm.expectRevert(ISecurityStaking.ResolverNotSet.selector);
+        fresh.fundBounty(headCommit, address(usdc), 100e6);
         vm.stopPrank();
         vm.expectRevert(ISecurityStaking.ResolverNotSet.selector);
         fresh.currentTermsHash();
@@ -884,8 +887,9 @@ contract ModelHubEconomicsTest is IntegrationBase {
     }
 
     /// @dev A rejected challenge at any point of the window: the bond is split 90/10, the window
-    ///      resumes moved by exactly the time the challenge was live, and the auditor is released
-    ///      at the new deadline and not a second earlier.
+    ///      resumes moved by exactly the time the challenge was live (or with one day left, where
+    ///      less than a day was left when it was committed), and the auditor is released at the
+    ///      new deadline and not a second earlier.
     function testFuzz_Time_rejectedChallengeMovesDeadlineExactly(
         uint256 commitAt,
         uint256 revealAfter,
@@ -907,10 +911,12 @@ contract ModelHubEconomicsTest is IntegrationBase {
         skip(resolveAfter);
         _resolve(id, false);
 
-        uint256 newDeadline = START + 7 days + revealAfter + resolveAfter;
+        uint256 left = 7 days - commitAt;
+        if (left < 1 days) left = 1 days; // ModelHubSpec.MIN_REOPENED_WINDOW
+        uint256 newDeadline = _now() + left;
+        if (7 days - commitAt >= 1 days) assertEq(newDeadline, START + 7 days + revealAfter + resolveAfter);
         assertEq(staking.getPosition(id).challengeDeadline, newDeadline);
         assertGt(newDeadline, _now(), "what was left of the window is still left");
-        assertEq(newDeadline - _now(), 7 days - commitAt);
         (uint256 toTreasury, uint256 toFee) = ModelHubSpec.rejectedBondSplit(bond);
         assertEq(toTreasury + toFee, bond);
         assertEq(toFee, bond / 10);

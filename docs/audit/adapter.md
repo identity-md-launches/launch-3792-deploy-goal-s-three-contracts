@@ -251,3 +251,11 @@ suite compiles under `forge coverage` without `--ir-minimum`; ABI and behaviour 
 A later audit of this code found two limits this report missed, both accepted and stated in
 docs/SPEC.md section 9: the owner of the rated agent can make `submitBenchmark` revert by approving
 the adapter, or one attester, on its ERC-721 identity token. See ADAPTATION.md at the repository root.
+
+## Launch review
+
+An independent review of the launch adaptation found that `SelfBenchmark` looked only at the
+caller's authority over the subject: an operator approved on agent A alone could benchmark agent B
+of the same owner. `submitBenchmark` now also reverts with `SelfBenchmark` when both agents have the
+same `ownerOf` (SPEC 5.4, `test_SelfBenchmark_OperatorOfOneAgentCannotRateItsOwnersOtherAgent`).
+One person with two owner addresses still passes; SPEC section 9 says so.

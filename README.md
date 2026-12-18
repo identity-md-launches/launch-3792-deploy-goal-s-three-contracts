@@ -70,27 +70,34 @@ schemes (including post-quantum ones) work without a contract change.
   `setDisputeResolver(resolver, threshold)` and `tuneEconomicParams` (`minStake` at least 10e6,
   `challengePeriod` 1 to 14 days, fee at most 1500 bps). There is no freeze, delist, ban, pause,
   sweep or rescue. Open positions keep the terms they were opened under; `stakeWithTerms` pins
-  them.
+  them. The treasury can never be the staking contract itself.
+- `fundBounty` takes a bounty for a commit nobody is staked on only while a stake can be opened, so
+  an unconfigured contract holds no token.
+- A challenge window that resumes after an expired or rejected challenge is open for at least
+  `MIN_REOPENED_WINDOW` = 1 day (a named constant in `src/interfaces/ModelHubSpec.sol`, chosen equal
+  to the shortest challenge period the owner can set). `commitChallengeInRound` refuses a commitment
+  computed for an earlier round before the bond is taken; challengers should use it.
 - Payouts are pull credits. Fee-on-transfer tokens are refused.
 
 **AgentReputationAdapter**
 - `attest` requires authority over the ERC-8004 agent (owner, approved, operator or agent wallet).
 - `submitBenchmark` makes a real `giveFeedback` call on the ERC-8004 reputation registry and
-  rejects self-benchmarks.
+  rejects self-benchmarks: the same agent id, a caller with authority over the subject, or two
+  agents with the same owner.
 - ERC-8004 registries are passed in by the caller and act as a namespace only; consumers must
   filter by the registry they trust. Records are append-only.
 
 ## Build and test
 
 Requires Foundry. `foundry.toml` does not pin the compiler, so pass it on the command line. The
-release evidence in this repository was produced with **solc 0.8.28+commit.7893614a**:
+release evidence in this repository was produced with **solc 0.8.38+commit.1835d247**:
 
 ```sh
-forge build --offline --use 0.8.28
-forge test --offline --use 0.8.28                 # full suite
-forge test --offline --use 0.8.28 --gas-report    # with the gas tables
-forge coverage --offline --use 0.8.28 --report summary
-forge build --offline --use 0.8.28 --sizes
+forge build --offline --use 0.8.38
+forge test --offline --use 0.8.38                 # full suite
+forge test --offline --use 0.8.38 --gas-report    # with the gas tables
+forge coverage --offline --use 0.8.38 --report summary
+forge build --offline --use 0.8.38 --sizes
 
 # one area at a time
 forge test --offline --match-path 'test/registry/*.t.sol'
@@ -194,6 +201,11 @@ behaviour; docs/SPEC.md section 9 states them in full:
   ERC-721 operator, so a missing low score is not evidence;
 - the same owner can block one chosen attester by approving that attester.
 
+An independent review of the launch adaptation then reported six more findings. Five changed code
+(the bounty rule, the one-day minimum of a reopened window, `commitChallengeInRound`, the contract
+as its own payee, same-owner benchmarks) and one the release evidence;
+[ADAPTATION.md](ADAPTATION.md), "Review findings", lists each with its tests.
+
 The release review, when it lands, is `docs/audit/release.md` and `docs/release/review.json`.
 
 ## Preparing the Sepolia deployment
@@ -208,7 +220,7 @@ launch path.
 3. Rehearse offline, with no broadcast:
 
    ```sh
-   forge script script/deploy/Deploy.s.sol --offline --use 0.8.28 --chain 11155111 \
+   forge script script/deploy/Deploy.s.sol --offline --use 0.8.38 --chain 11155111 \
      --sig "run(address,address)" "$OWNER" "$TREASURY"
    ```
 
@@ -220,7 +232,7 @@ launch path.
    3. `AgentReputationAdapter(modelRegistry)`
 5. After the launch, run the read-only `check(...)` entry point of the deploy script against the
    new addresses and verify the sources on the explorer with compiler
-   `0.8.28+commit.7893614a`, 200 optimizer runs and EVM version `cancun` (commands in
+   `0.8.38+commit.1835d247`, 200 optimizer runs and EVM version `cancun` (commands in
    `docs/DEPLOY.md`). The launched creation code must hash to the `creationCodeKeccak256` values in
    `docs/release/manifest.json`. `foundry.toml` does not pin the compiler: if the launch was built with
    another version, read it from the launch's artifacts, run
@@ -232,7 +244,7 @@ launch path.
    3. optionally `tuneEconomicParams` and `setTreasury`
 
    Do not call `renounceOwnership()` before steps 1 and 2: it is final and would leave staking
-   unusable.
+   unusable. Until step 2 `fundBounty` reverts as well, so no token can be stranded in between.
 7. Record the addresses, transaction hashes and verification links. Until then they stay `pending`.
 
 `docs/DEPLOY.md` names the same compiler and the same figures. What changed in the code for this

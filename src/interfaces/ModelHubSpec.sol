@@ -59,6 +59,9 @@ library ModelHubSpec {
     uint256 internal constant INITIAL_BOUNTY_FEE_BPS = 500;
 
     uint256 internal constant REVEAL_WINDOW = 1 days;
+    /// @dev The shortest challenge window a position has after a challenge ended without a slash.
+    ///      Equal to the shortest challenge period the owner can set.
+    uint256 internal constant MIN_REOPENED_WINDOW = 1 days;
     uint256 internal constant ORACLE_TIMEOUT = 14 days;
     uint256 internal constant MAX_PANEL_SIZE = 16;
     uint256 internal constant MAX_EVIDENCE_URI_LENGTH = 256;

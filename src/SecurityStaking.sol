@@ -45,6 +45,8 @@ import {BountyPool} from "./staking/BountyPool.sol";
 ///        share, so an auditor that front-runs its whistleblower with a challenge of its own does
 ///        not recover 70% of its stake; `claimPriority` timestamps a front-run claim.
 ///      - SS-07 `withdrawFor` pays a credited account that cannot call `withdraw` itself.
+///      - `commitChallengeInRound` pins the round a commitment was computed for, so a stale
+///        commitment is refused instead of costing its bond.
 ///      - SS-03 two counted seats may not share an ERC-8004 agent owner or agent wallet, so N
 ///        signatures are N distinct controllers and not one controller with several agents.
 contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP712 {
@@ -99,6 +101,7 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
         EIP712(ModelHubSpec.STAKING_NAME, ModelHubSpec.STAKING_VERSION)
     {
         if (initialTreasury == address(0)) revert ZeroAddress();
+        if (initialTreasury == address(this)) revert PayeeIsThisContract();
         treasury = initialTreasury;
         modelRegistry = modelRegistry_;
         emit TreasurySet(address(0), initialTreasury);
@@ -109,6 +112,7 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
     /// @inheritdoc ISecurityStaking
     function setTreasury(address newTreasury) external onlyOwner {
         if (newTreasury == address(0)) revert ZeroAddress();
+        if (newTreasury == address(this)) revert PayeeIsThisContract();
         emit TreasurySet(treasury, newTreasury);
         treasury = newTreasury;
     }
@@ -220,8 +224,16 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
         if (!isSupportedStablecoin[token]) revert UnsupportedToken(token);
         if (amount == 0) revert ZeroAmount();
         if (!IModelRegistry(modelRegistry).commitExists(commitHash)) revert CommitNotFound(commitHash);
+        BountyPool.Pool storage pool = _pools[commitHash][token];
+        // With no live stake the bounty is parked for the pool's next staker and has no other way
+        // out, so it is taken only while a stake can be opened: the same resolver checks as `stake`.
+        if (pool.totalStaked == 0) {
+            address resolver = disputeResolver;
+            if (resolver == address(0)) revert ResolverNotSet();
+            _readResolver(resolver, disputeThreshold);
+        }
         _pullExact(token, amount);
-        _pools[commitHash][token].distribute(amount);
+        pool.distribute(amount);
         emit BountyFunded(commitHash, token, msg.sender, amount);
     }
 
@@ -251,6 +263,18 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
 
     /// @inheritdoc ISecurityStaking
     function commitChallenge(uint256 positionId, bytes32 commitment) external nonReentrant {
+        _commitChallenge(positionId, commitment, false, 0);
+    }
+
+    /// @inheritdoc ISecurityStaking
+    /// @dev Additive; `commitChallenge` is unchanged. A commitment is bound to the round it opens,
+    ///      so one computed before another challenge came and went can never be revealed: this
+    ///      entry point refuses it before the bond is taken.
+    function commitChallengeInRound(uint256 positionId, bytes32 commitment, uint32 round) external nonReentrant {
+        _commitChallenge(positionId, commitment, true, round);
+    }
+
+    function _commitChallenge(uint256 positionId, bytes32 commitment, bool pinned, uint32 expectedRound) private {
         Position storage p = _positions[positionId];
         PositionState state = p.state;
         if (state == PositionState.NONE) revert PositionNotFound(positionId);
@@ -262,6 +286,7 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
         _requireQuorumReachable(_panels[p.panelHash], p.threshold, p.auditor, msg.sender);
 
         uint32 round = ++p.challengeRound;
+        if (pinned && round != expectedRound) revert ChallengeRoundChanged(expectedRound, round);
         p.state = PositionState.CHALLENGE_COMMITTED;
         uint64 revealDeadline = uint64(block.timestamp + ModelHubSpec.REVEAL_WINDOW);
         Challenge storage c = _challenges[positionId];
@@ -356,6 +381,7 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
         Challenge storage c = _challenges[positionId];
         if (block.timestamp > c.oracleDeadline) revert OracleDeadlinePassed(c.oracleDeadline);
         if (whistleblower == address(0)) revert ZeroAddress();
+        if (whistleblower == address(this)) revert PayeeIsThisContract();
         if (whistleblower == p.auditor || _panels[p.panelHash].isSigner[whistleblower]) {
             revert ConflictedSigner(whistleblower);
         }
@@ -569,7 +595,7 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
         identityRegistry = IDisputeResolver(resolver).identityRegistry();
         if (identityRegistry.code.length == 0) revert ResolverInvalid();
         feeRecipient = IDisputeResolver(resolver).feeRecipient();
-        if (feeRecipient == address(0)) revert ResolverInvalid();
+        if (feeRecipient == address(0) || feeRecipient == address(this)) revert ResolverInvalid();
         uint256[] memory agentIds;
         (signers, agentIds) = IDisputeResolver(resolver).getPanel();
         uint256 size = signers.length;
@@ -718,9 +744,13 @@ contract SecurityStaking is ISecurityStaking, Ownable2Step, ReentrancyGuard, EIP
     }
 
     /// @dev A challenge ended without a slash: clear it and resume the challenge window, moved
-    ///      later by the time the challenge was live.
+    ///      later by the time the challenge was live, and never shorter than `MIN_REOPENED_WINDOW`
+    ///      from now. Without the floor a challenge committed in the window's last moment would
+    ///      hand back almost no time, and whoever it kept out could not challenge at all.
     function _reopen(uint256 positionId, Position storage p, Challenge storage c) private returns (uint64 deadline) {
         deadline = p.challengeDeadline + (uint64(block.timestamp) - c.committedAt);
+        uint64 earliest = uint64(block.timestamp + ModelHubSpec.MIN_REOPENED_WINDOW);
+        if (deadline < earliest) deadline = earliest;
         p.challengeDeadline = deadline;
         p.state = PositionState.ACTIVE;
         delete _challenges[positionId];
