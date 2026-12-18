@@ -135,6 +135,7 @@ contract HubWalletGasTest is LaunchBase, WalletGas {
         bytes32 commitment = staking.computeCommitment(id, challenger, EVIDENCE, SALT);
         _give(usdc, challenger, 100e6);
         assertSameAtWalletGas(challenger, stk, abi.encodeCall(staking.commitChallenge, (id, commitment)));
+        assertSameAtWalletGas(challenger, stk, abi.encodeCall(staking.commitChallengeInRound, (id, commitment, 1)));
         _commitBy(challenger, id);
         skip(1);
         assertSameAtWalletGas(stranger, stk, abi.encodeCall(staking.claimPriority, (id, commitment)));

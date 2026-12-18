@@ -249,10 +249,15 @@ contract AwardHandler is Test {
         uint256 t = tokenIndex(p.token);
         _pay(who, t, p.bond);
         bytes32 salt = keccak256(abi.encode(id, p.challengeRound));
-        bytes memory data =
-            abi.encodeCall(staking.commitChallenge, (id, staking.computeCommitment(id, who, EVIDENCE, salt)));
+        bytes32 commitment = staking.computeCommitment(id, who, EVIDENCE, salt);
+        bytes memory data = reveal
+            ? abi.encodeCall(staking.commitChallengeInRound, (id, commitment, p.challengeRound + 1))
+            : abi.encodeCall(staking.commitChallenge, (id, commitment));
         if (who == p.auditor) return _mustNot(who, data, "challenge by the auditor");
         if (vm.getBlockTimestamp() >= p.challengeDeadline) return _mustNot(who, data, "challenge too late");
+        _mustNot(
+            who, abi.encodeCall(staking.commitChallengeInRound, (id, commitment, p.challengeRound)), "a stale round"
+        );
         if (!_must(who, data, "commitChallenge")) return;
         paidIn[t] += p.bond;
         if (!reveal) return;
@@ -291,11 +296,13 @@ contract AwardHandler is Test {
             _mustNot(actors[0], data, "expire too early");
             vm.warp(deadline + 1);
         }
+        uint256 live = vm.getBlockTimestamp() - staking.getChallenge(id).committedAt;
         uint256[] memory before = _credits(p.token);
         if (!_must(actors[0], data, "expireChallenge")) return;
         Money[4] memory pay;
         pay[0] = Money(p.treasury, p.bond);
         _requireCredits(p.token, before, pay, "expiry pays the bond to the treasury");
+        _require(staking.getPosition(id).challengeDeadline == _reopened(p, live), "an expiry resumes the window");
     }
 
     // ---------------------------------------------------------------- verdicts
@@ -380,9 +387,15 @@ contract AwardHandler is Test {
         pay[0] = Money(p.feeRecipient, p.bond / 10);
         pay[1] = Money(p.treasury, p.bond - p.bond / 10);
         _requireCredits(p.token, before, pay, "a rejected bond is split 10/90");
-        _require(
-            staking.getPosition(id).challengeDeadline == p.challengeDeadline + live, "the window resumes where it was"
-        );
+        _require(staking.getPosition(id).challengeDeadline == _reopened(p, live), "the window resumes where it was");
+    }
+
+    /// @dev Where a failed challenge leaves the window: moved later by the time it was live, and
+    ///      never less than a day (ModelHubSpec.MIN_REOPENED_WINDOW) from now.
+    function _reopened(ISecurityStaking.Position memory p, uint256 live) private view returns (uint256 deadline) {
+        deadline = p.challengeDeadline + live;
+        uint256 earliest = vm.getBlockTimestamp() + 1 days;
+        if (deadline < earliest) deadline = earliest;
     }
 
     function timeout(uint256 idSeed) external {
@@ -471,6 +484,7 @@ contract AwardHandler is Test {
             fee = bound(fee, 0, 1500);
             _must(owner, abi.encodeCall(staking.tuneEconomicParams, (minStake, period, fee)), "tune");
         } else if (what == 1) {
+            _mustNot(owner, abi.encodeCall(staking.setTreasury, (address(staking))), "treasury is the contract");
             _must(owner, abi.encodeCall(staking.setTreasury, (treasuries[minStake % 3])), "setTreasury");
         } else {
             uint256 r = period % 2;
@@ -643,10 +657,12 @@ contract LaunchAwardInvariantTest is LaunchBase {
         for (uint256 i = 0; i < 3; ++i) {
             handler.govern(i, 10e6, 1 days, 1500);
         }
-        string[24] memory ops = [
+        string[26] memory ops = [
             "stake",
             "fundBounty",
             "commitChallenge",
+            "a stale round",
+            "treasury is the contract",
             "revealChallenge",
             "expireChallenge",
             "claimPriority",
